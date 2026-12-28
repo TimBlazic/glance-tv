@@ -58,7 +58,8 @@ import XCTest
         app.launchArguments = ["-demo", "-busy"]
         app.launch()
         XCTAssert(app.buttons.firstMatch.waitForExistence(timeout: 20))
-        for step in [nil, .right, .right, .right, .down, .left, .up, .up, .left, .left] as [XCUIRemote.Button?] {
+        var opened: Set<String> = []
+        for step in [nil, .right, .right, .up, .left, .left, .left, .up] as [XCUIRemote.Button?] {
             if let step { XCUIRemote.shared.press(step) }
             usleep(500_000)
             let item = focused
@@ -69,7 +70,9 @@ import XCTest
             usleep(500_000)
             XCTAssertEqual(focused, item)
             print("OPENED \(item ?? "")")
+            opened.insert(item ?? "")
         }
+        XCTAssertEqual(opened.count, 8, "\(opened.sorted())")
         XCUIRemote.shared.press(.menu)
         XCTAssert(app.wait(for: .runningBackground, timeout: 5) || app.state != .runningForeground, "Menu does not leave the app")
     }
