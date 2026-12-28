@@ -6,6 +6,8 @@ import Foundation
 public actor ClaudeUsage {
     public enum Reading: Equatable, Sendable {
         case limits([UsageMeter], read: Date)
+        /// Claude gives no numbers for now, which happens when several apps ask too often.
+        case refused(next: Date)
         case signedOut, noAnswer, missing
     }
 
@@ -26,6 +28,7 @@ public actor ClaudeUsage {
     private let file: URL?
     private var last: Date?
     private var failures = 0
+    private var refusals = 0
     private var isReading = false
     private var hasCost = false
 
@@ -56,17 +59,38 @@ public actor ClaudeUsage {
         if let file { try? FileManager.default.removeItem(at: file) }
         last = nil
         failures = 0
+        refusals = 0
     }
 
-    /// Nil when it is not time to ask yet: every ten minutes, and sooner after a failure.
+    /// Until when not even the person can ask, as Claude Code itself waits five minutes after a refusal.
+    public func wait(now: Date = .now) -> Date? {
+        guard refusals > 0, let last, last + 300 > now else { return nil }
+        return last + 300
+    }
+
+    /// Nil when it is not time to ask yet: every 15 minutes, sooner after a failure and later after each refusal.
     /// When the person asks, a minute after the last answer is enough.
     public func read(isAsked: Bool = false, now: Date = .now) async -> Reading? {
-        let pause: TimeInterval = isAsked ? (failures == 0 ? 60 : 0) : [600, 60, 120, 300][failures < 4 ? failures : 0]
+        if last == nil, let read = saved(now: now)?.read, read <= now { last = read }
+        let pause: TimeInterval = if refusals > 0 {
+            isAsked ? 300 : Self.pause(after: refusals)
+        } else if isAsked {
+            failures == 0 ? 60 : 0
+        } else {
+            failures > 0 && failures < 4 ? [60, 120, 300][failures - 1] : 900
+        }
         guard !isReading, !hasCost, last.map({ now.timeIntervalSince($0) >= pause }) ?? true else { return nil }
         isReading = true
         defer { isReading = false }
-        let reading = await ask(now)
+        var reading = await ask(now)
         last = now
+        if case .refused = reading {
+            refusals += 1
+            failures = 0
+            reading = .refused(next: now + Self.pause(after: refusals))
+            return reading
+        }
+        refusals = 0
         if case .limits(let meters, let read) = reading {
             failures = 0
             if let file { try? JSONEncoder().encode(Limits(meters: meters, read: read)).write(to: file, options: .atomic) }
@@ -77,6 +101,8 @@ public actor ClaudeUsage {
         }
         return reading
     }
+
+    private static func pause(after refusals: Int) -> TimeInterval { min(3_600, 900 * pow(2, Double(refusals - 1))) }
 
     private func ask(_ now: Date) async -> Reading {
         guard let run else { return .missing }
@@ -95,8 +121,9 @@ public actor ClaudeUsage {
             }
             if !meters.isEmpty { return .limits(meters, read: now) }
         }
+        let hasReport = lines.contains { $0.usage_report.rate_limits.exists && !$0.usage_report.rate_limits.limits.exists }
         let status = await run(["auth", "status"]).flatMap { JSON(data: $0) }
-        return status?.loggedIn.raw as? Bool == false ? .signedOut : .noAnswer
+        return status?.loggedIn.raw as? Bool == false ? .signedOut : hasReport && !hasCost ? .refused(next: now) : .noAnswer
     }
 
     private static func launch(_ path: String, _ arguments: [String], in folder: URL) async -> Data? {

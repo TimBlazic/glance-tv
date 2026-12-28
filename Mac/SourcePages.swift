@@ -18,7 +18,7 @@ struct SourcesPage: View {
                     }
                 }
                 row(
-                    "Claude limits", dashboard.isWaitingForLimits && dashboard.limitsProblem != nil ? "Click Change to see what is missing" : "How much of your plan is used",
+                    "Claude limits", dashboard.isWaitingForLimits && dashboard.needsClaudeSignIn ? "Click Change to see what is missing" : "How much of your plan is used",
                     isOn: dashboard.hasLimits, problem: dashboard.isWaitingForLimits ? "Waiting for data" : nil
                 ) { open(.limits, dashboard.hasLimits) }
                 row("Stripe", "MRR and earnings", isOn: dashboard.hasStripe, problem: shown.earnings.problem) { open(.stripe, dashboard.hasStripe) }
@@ -105,14 +105,14 @@ struct LimitsPage: View {
 
     private var status: String {
         if let limits = dashboard.planLimits, !limits.meters.isEmpty { return "Last read \(limits.updated.formatted(.relative(presentation: .named)))." }
-        return dashboard.limitsProblem.map { "\($0). Do step 1, then click Check again." } ?? (dashboard.isClaudeSilent ? "Claude sent no limits this time. This app asks again in a few minutes." : "Waiting for the first numbers.")
+        return dashboard.limitsProblem.map { dashboard.needsClaudeSignIn ? "\($0). Do step 1, then click Check again." : "\($0)." } ?? "Waiting for the first numbers."
     }
 
     var body: some View {
         Page(title: "CLAUDE LIMITS", text: "See how much of your Claude plan is used.") {
             VStack(alignment: .leading, spacing: 9) {
                 Step(1) { Text("Open Terminal and run **claude auth login**. The Claude desktop app has a sign-in of its own, so do this once even if you use only the app.").textSelection(.enabled) }
-                Step(2) { Text("Click **Connect**. Every ten minutes this app asks Claude Code for its usage report, which takes nothing from your plan.") }
+                Step(2) { Text("Click **Connect**. Every 15 minutes this app asks Claude Code for its usage report, which takes nothing from your plan.") }
                 if dashboard.hasLimits { Text(status).padding(.top, 6) }
             }
             .padding(.top, 24)

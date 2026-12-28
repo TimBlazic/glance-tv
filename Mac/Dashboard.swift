@@ -42,8 +42,8 @@ final class Dashboard {
     private(set) var planLimits: (updated: Date, meters: [UsageMeter])?
     /// What keeps the limits from showing up, if the person can do something about it.
     private(set) var limitsProblem: String?
-    /// Claude Code is there and signed in, but got no numbers from Claude. That passes by itself.
-    private(set) var isClaudeSilent = false
+    /// Only the person can solve it.
+    private(set) var needsClaudeSignIn = false
 
     @ObservationIgnored private let keychain: Keychain
     @ObservationIgnored private let folder: URL
@@ -126,13 +126,14 @@ final class Dashboard {
             return snapshot.x.problem
         }
         calendar.refresh()
+        let wait = hasLimits ? await usage.wait() : nil
         async let claude: Void = readLimits(isAsked: true)
         async let stripe: Void = readStripe()
         async let x: Void = readX(isAsked: true)
         _ = await (claude, stripe, x)
         readCalendar()
         let shown = snapshot.forHome
-        return shown.earnings.problem ?? shown.x.problem ?? shown.calendar.problem
+        return shown.earnings.problem ?? shown.x.problem ?? shown.calendar.problem ?? wait.map { "Claude can be asked again at \(Self.clock($0))" }
     }
 
     func change(_ edit: (inout Snapshot) -> Void) {
@@ -178,7 +179,7 @@ final class Dashboard {
         choices.usesLimits = isOn
         planLimits = nil
         limitsProblem = nil
-        isClaudeSilent = false
+        needsClaudeSignIn = false
         if isOn {
             await readLimits(isAsked: true)
         } else {
@@ -196,14 +197,18 @@ final class Dashboard {
         guard let reading = await usage.read(isAsked: isAsked), hasLimits else { return }
         if case .limits(let meters, let read) = reading { planLimits = (read, meters) }
         if reading == .signedOut { planLimits = nil }
-        isClaudeSilent = reading == .noAnswer
+        needsClaudeSignIn = [.signedOut, .missing].contains(reading)
         limitsProblem = switch reading {
-        case .signedOut: "Claude Code is not signed in"
-        case .missing: "Claude Code was not found"
-        default: nil
+        case .signedOut: "Claude Code is not signed in on your Mac"
+        case .missing: "Claude Code was not found on your Mac"
+        case .refused(let next): "Claude is busy, asking again at \(Self.clock(next))"
+        case .noAnswer: "Claude Code did not answer, asking again soon"
+        case .limits: nil
         }
         showClaude()
     }
+
+    private static func clock(_ date: Date) -> String { date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "en_GB"))) }
 
     /// Connected, but there is no number to show.
     var isWaitingForLimits: Bool { hasLimits && planLimits?.meters.isEmpty ?? true }
@@ -218,7 +223,7 @@ final class Dashboard {
         let reading = claudeReading, isOn = choices.usesClaude, now = Date.now
         planLimits?.meters.removeAll { $0.resets.map { $0 <= now } ?? false }
         let meters = hasLimits ? planLimits : nil, isWaiting = isWaitingForLimits
-        let problem = limitsProblem.map { "\($0) on your Mac" } ?? (isClaudeSilent ? "Claude sent no limits, asking again soon" : "Waiting for your Claude limits")
+        let problem = limitsProblem ?? "Waiting for your Claude limits"
         change {
             if !isOn {
                 $0.agents = .notConnected

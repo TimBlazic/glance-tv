@@ -231,10 +231,13 @@ struct HorizonView: View {
         }
     }
 
+    private func asOf(_ date: Date) -> String { Calendar.current.isDate(date, inSameDayAs: now) ? date.clock : "\(date.recentDay(now: now)) \(date.clock)" }
+
     private func usage(isLarge: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("AI usage")
+            let updated = snapshot.usage.updated.flatMap { now.timeIntervalSince($0) > 20 * 60 ? $0 : nil }
             if let meters = snapshot.usage.value?.meters(now: now), !meters.isEmpty {
+                Text("AI usage\(Text(updated.map { "  as of \(asOf($0))" } ?? "").foregroundStyle(.secondary))").lineLimit(1).minimumScaleFactor(0.7)
                 HStack(alignment: .top, spacing: isLarge ? 62 : 29) {
                     ForEach(meters.prefix(3)) { meter in
                         VStack(alignment: .leading, spacing: 4) {
@@ -246,6 +249,7 @@ struct HorizonView: View {
                     }
                 }
             } else {
+                Text("AI usage")
                 NotConnected(source: snapshot.usage, empty: "No limits to show")
             }
         }

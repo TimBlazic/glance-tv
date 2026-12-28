@@ -31,8 +31,8 @@ import Testing
         // Right after signing in, the person does not have to wait.
         #expect(await usage.read(isAsked: true, now: now + 3_501) == .limits([UsageMeter(tool: "Claude", window: .fiveHours, percent: 5)], read: now + 3_501))
         #expect(await usage.read(isAsked: true, now: now + 3_530) == nil)
-        #expect(await usage.read(now: now + 4_000) == nil)
-        #expect(await usage.read(now: now + 4_101) != nil)
+        #expect(await usage.read(now: now + 4_400) == nil)
+        #expect(await usage.read(now: now + 4_401) != nil)
         #expect(await calls.count == 4)
     }
 
@@ -48,20 +48,37 @@ import Testing
 
         let restarted = ClaudeUsage(file: file) { Data(($0.first == "auth" ? #"{"loggedIn": true}"# : refused).utf8) }
         var time = now
-        for wait in [0, 60, 120, 300, 600, 600] as [TimeInterval] {
-            if wait > 0 { #expect(await restarted.read(now: time + wait - 1) == nil) }
+        // The saved numbers are fresh enough for the first 15 minutes.
+        for (wait, next) in [(900, 900), (900, 1_800), (1_800, 3_600), (3_600, 3_600)] as [(TimeInterval, TimeInterval)] {
+            #expect(await restarted.read(now: time + wait - 1) == nil)
             time += wait
-            #expect(await restarted.read(now: time) == .noAnswer)
+            #expect(await restarted.read(now: time) == .refused(next: time + next))
         }
-        #expect(await restarted.read(isAsked: true, now: time + 1) == .noAnswer)
+        #expect(await restarted.wait(now: time + 299) == time + 300)
+        #expect(await restarted.read(isAsked: true, now: time + 299) == nil)
+        #expect(await restarted.wait(now: time + 300) == nil)
+        #expect(await restarted.read(isAsked: true, now: time + 300) == .refused(next: time + 3_900))
+        time = now + 60
         #expect(await restarted.saved(now: time)?.read == now)
         #expect(await restarted.saved(now: time)?.meters.map(\.percent) == [5, 40])
         #expect(await restarted.saved(now: resets)?.meters.map(\.percent) == [40])
         #expect(await restarted.saved(now: now + 7 * 86_400) == nil)
 
         let signedOut = ClaudeUsage(file: file) { $0.first == "auth" ? Data(#"{"loggedIn": false}"#.utf8) : nil }
-        #expect(await signedOut.read(now: time) == .signedOut)
+        #expect(await signedOut.read(isAsked: true, now: time) == .signedOut)
         #expect(await signedOut.saved(now: time) == nil)
+    }
+
+    @Test func asksSoonAgainWhenClaudeCodeFails() async {
+        let usage = ClaudeUsage { _ in nil }
+        var time = now
+        for wait in [0, 60, 120, 300, 900, 900] as [TimeInterval] {
+            if wait > 0 { #expect(await usage.read(now: time + wait - 1) == nil) }
+            time += wait
+            #expect(await usage.read(now: time) == .noAnswer)
+        }
+        #expect(await usage.read(isAsked: true, now: time + 1) == .noAnswer)
+        #expect(await usage.wait(now: time + 1) == nil)
     }
 
     @Test func survivesASlowAnswer() async {
