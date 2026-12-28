@@ -40,6 +40,8 @@ import SwiftUI
                     if let data = try? Data(contentsOf: URL(filePath: rest)) { await dashboard.addGoal(data) }
                     if let last = dashboard.goals.indices.last { dashboard.goals[last].title = "Goal \(last + 1)" }
                 case "background": if let data = try? Data(contentsOf: URL(filePath: rest)) { await dashboard.setBackground(data) }
+                case "folder": dashboard.setLinkFolder(URL(filePath: rest)); print("folder:", dashboard.linkFolderProblem ?? "set")
+                case "sent": print("sent:", dashboard.choices.sent.map { "\($0.target.id) from \($0.sender)" })
                 case "send": print("send:", await dashboard.send(rest, plays: true) ?? "shown")
                 case "status": print("status: paired", dashboard.session.isPaired, "connected", dashboard.session.isConnected, "waiting", dashboard.session.waitingTVs.count)
                 default: print("unknown", line)
@@ -52,7 +54,7 @@ import SwiftUI
 
     private static func draw(_ dashboard: Dashboard, to folder: URL) async {
         try? await Task.sleep(for: .seconds(1))
-        let pages: [(String, Dashboard.Page)] = [("sources", .sources), ("limits", .limits), ("stripe", .stripe), ("x", .x), ("code", .code), ("goals", .goals), ("look", .look)]
+        let pages: [(String, Dashboard.Page)] = [("sources", .sources), ("limits", .limits), ("stripe", .stripe), ("x", .x), ("code", .code), ("goals", .goals), ("look", .look), ("phone", .phone)]
         for (name, page) in pages {
             dashboard.page = page
             await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-\(name).png"))

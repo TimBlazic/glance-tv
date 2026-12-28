@@ -14,6 +14,7 @@ struct SetupView: View {
             case .code: CodePage(dashboard: dashboard)
             case .goals: GoalsPage(dashboard: dashboard)
             case .look: LookPage(dashboard: dashboard)
+            case .phone: PhonePage(dashboard: dashboard)
             }
         }
         .frame(width: 744, height: 564)

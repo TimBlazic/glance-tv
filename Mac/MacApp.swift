@@ -52,6 +52,7 @@ struct MoreMenu: View {
             Button("What the TV Shows…") { open(.sources) }
             Button("Vision Board…") { open(.goals) }
             Button("Name and Background…") { open(.look) }
+            Button("Links from iPhone…") { open(.phone) }
             Divider()
             if dashboard.session.isPaired { Button("Forget this Apple TV") { dashboard.session.forget() } }
             // The TV may have started over without this Mac knowing.

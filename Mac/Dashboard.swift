@@ -6,7 +6,7 @@ import SwiftUI
 /// Reads every connected source and keeps the TV up to date.
 @MainActor @Observable
 final class Dashboard {
-    enum Page: Equatable { case sources, limits, stripe, x, code, goals, look }
+    enum Page: Equatable { case sources, limits, stripe, x, code, goals, look, phone }
 
     struct Choices: Codable {
         var firstName: String?
@@ -15,6 +15,8 @@ final class Dashboard {
         var vision: Vision?
         var background: Photo?
         var sent: [SentLink] = []
+        /// A bookmark of the folder that links from the iPhone arrive in.
+        var linkFolder: Data?
     }
 
     let session: MacSession
@@ -24,6 +26,7 @@ final class Dashboard {
     private(set) var hasX: Bool
     private(set) var hasLimits: Bool
     private(set) var isSending = false
+    private(set) var linkFolderProblem: String?
 
     @ObservationIgnored private let keychain: Keychain
     @ObservationIgnored private let folder: URL
@@ -79,6 +82,7 @@ final class Dashboard {
         work = [
             every(.seconds(10)) { await $0.readClaude() },
             every(.seconds(60)) { $0.readCalendar() },
+            every(.seconds(5)) { await $0.readLinkFolder() },
             every(.seconds(600)) { await $0.readStripe() },
             // The feed itself asks X only once a day.
             every(.seconds(1_800)) { await $0.readX() },
@@ -303,13 +307,13 @@ final class Dashboard {
     // MARK: Links
 
     /// Returns what to tell the person, or nil when the TV shows it now.
-    func send(_ text: String, plays: Bool) async -> String? {
+    func send(_ text: String, plays: Bool, sender: String = "Mac") async -> String? {
         guard let target = SentLink.Target(text) else { return "That is not a link to a YouTube video or to Apple Music." }
         isSending = true
         defer { isSending = false }
         let details = await LinkDetails.find(text, target)
         let picture = details.picture.flatMap { try? pictures.add($0) }
-        let link = SentLink(target: target, title: details.title, detail: details.detail, picture: picture, sender: "Mac", sent: .now)
+        let link = SentLink(target: target, title: details.title, detail: details.detail, picture: picture, sender: sender, sent: .now)
         choices.sent = Array(([link] + choices.sent.filter { $0.target != target }).prefix(12))
         tidy()
         guard plays else { return "Kept for later on your Apple TV." }
@@ -323,6 +327,46 @@ final class Dashboard {
     func remove(_ link: SentLink) {
         choices.sent.removeAll { $0.id == link.id }
         tidy()
+    }
+
+    var linkFolder: URL? { choices.linkFolder.flatMap(Self.resolve)?.url }
+
+    func setLinkFolder(_ url: URL) {
+        let isScoped = url.startAccessingSecurityScopedResource()
+        defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+        do {
+            choices.linkFolder = try url.bookmarkData(options: .withSecurityScope)
+            linkFolderProblem = nil
+        } catch {
+            linkFolderProblem = "That folder could not be used. Pick another one."
+        }
+    }
+
+    func removeLinkFolder() {
+        choices.linkFolder = nil
+        linkFolderProblem = nil
+    }
+
+    private nonisolated static func resolve(_ bookmark: Data) -> (url: URL, isStale: Bool)? {
+        var isStale = false
+        guard let url = try? URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI], bookmarkDataIsStale: &isStale) else { return nil }
+        return (url, isStale)
+    }
+
+    private func readLinkFolder() async {
+        guard let bookmark = choices.linkFolder else { return }
+        let found = await Task.detached { () -> (links: [String], fresh: Data?)? in
+            guard let (url, isStale) = Self.resolve(bookmark) else { return nil }
+            let isScoped = url.startAccessingSecurityScopedResource()
+            defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+            guard let links = try? LinkFolder(url).take() else { return nil }
+            return (links, isStale ? try? url.bookmarkData(options: .withSecurityScope) : nil)
+        }.value
+        if choices.linkFolder == bookmark {
+            if let fresh = found?.fresh { choices.linkFolder = fresh }
+            linkFolderProblem = found == nil ? "The folder cannot be read. Pick it again." : nil
+        }
+        for link in found?.links ?? [] { _ = await send(link, plays: true, sender: "iPhone") }
     }
 
     private func markOpened(_ id: SentLink.ID) {
