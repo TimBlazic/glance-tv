@@ -4,12 +4,16 @@ public typealias Fetch = @Sendable (URLRequest) async throws -> (Data, HTTPURLRe
 
 public enum FeedError: Error, Equatable {
     case refused(String)
+    /// The request never left.
     case offline
+    /// The request may have arrived, but its answer did not.
+    case lost
 
     public var message: String {
         switch self {
         case .refused(let reason): reason
         case .offline: "No internet connection"
+        case .lost: "The connection was lost"
         }
     }
 }
@@ -21,8 +25,8 @@ public enum HTTP {
             let (data, response) = try await session.data(for: request)
             guard let response = response as? HTTPURLResponse else { throw FeedError.offline }
             return (data, response)
-        } catch is URLError {
-            throw FeedError.offline
+        } catch let error as URLError {
+            throw [.timedOut, .networkConnectionLost, .badServerResponse, .cannotParseResponse, .cannotDecodeRawData, .zeroByteResource, .cancelled].contains(error.code) ? FeedError.lost : .offline
         }
     }
 

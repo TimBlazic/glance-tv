@@ -237,18 +237,25 @@ public struct XStats: Codable, Equatable, Sendable {
     public var name: String
     public var handle: String
     public var followers: Int
-    /// Nil until the month was read for the first time.
+    /// Nil until the month was read for the first time. To show it, take `month(now:)`.
     public var month: Month?
     /// One count per day, oldest first.
     public var days: [Day]
     public var posts: [Post]
 
-    public init(name: String, handle: String, followers: Int, days: [Day] = [], posts: [Post] = []) {
+    public init(name: String, handle: String, followers: Int, days: [Day] = [], posts: [Post] = [], month: Month? = nil) {
         self.name = name
         self.handle = handle
         self.followers = followers
         self.days = days
         self.posts = posts
+        self.month = month
+    }
+
+    /// Nil when it is about an earlier month.
+    public func month(now: Date, calendar: Calendar = .current) -> Month? {
+        // The Mac may be in another time zone, where the month starts up to a day earlier or later.
+        month.flatMap { calendar.isDate($0.start + 36 * 3_600, equalTo: now, toGranularity: .month) ? $0 : nil }
     }
 
     public var latestPosts: [Post] { posts.sorted { $0.date > $1.date } }
