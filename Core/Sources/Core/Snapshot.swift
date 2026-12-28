@@ -39,6 +39,8 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public var calendar: Source<[CalendarEvent]>
     /// The calendars to choose from. Their events are already chosen on the Mac.
     public var calendars: [SharedCalendar]?
+    /// Nil for the standard one.
+    public var home: HomeLayout?
     public var vision: Source<Vision>
     /// The person's own background, chosen on the Mac.
     public var ownBackground: Photo?
@@ -217,9 +219,26 @@ public struct XStats: Codable, Equatable, Sendable {
         }
     }
 
+    /// Views, up to the last reading, of the posts published in one calendar month.
+    public struct Month: Codable, Equatable, Sendable {
+        public var start: Date
+        public var views: Int
+        public var posts: Int
+        public var updated: Date
+
+        public init(start: Date, views: Int, posts: Int, updated: Date) {
+            self.start = start
+            self.views = views
+            self.posts = posts
+            self.updated = updated
+        }
+    }
+
     public var name: String
     public var handle: String
     public var followers: Int
+    /// Nil until the month was read for the first time.
+    public var month: Month?
     /// One count per day, oldest first.
     public var days: [Day]
     public var posts: [Post]
