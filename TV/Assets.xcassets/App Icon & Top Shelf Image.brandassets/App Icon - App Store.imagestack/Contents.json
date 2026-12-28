@@ -1,0 +1,20 @@
+{
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  },
+  "layers" : [
+    {
+      "filename" : "Pupil.imagestacklayer"
+    },
+    {
+      "filename" : "Iris.imagestacklayer"
+    },
+    {
+      "filename" : "White.imagestacklayer"
+    },
+    {
+      "filename" : "Back.imagestacklayer"
+    }
+  ]
+}
