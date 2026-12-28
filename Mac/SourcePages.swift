@@ -104,7 +104,7 @@ struct LimitsPage: View {
 
     private var status: String {
         if let limits = dashboard.planLimits, !limits.meters.isEmpty { return "Last read \(limits.updated.formatted(.relative(presentation: .named)))." }
-        return dashboard.limitsProblem.map { "\($0). Do step 1, then click Check again." } ?? "Waiting for the first numbers."
+        return dashboard.limitsProblem.map { "\($0). Do step 1, then click Check again." } ?? (dashboard.isClaudeSilent ? "Claude sent no limits this time. This app asks again in a few minutes." : "Waiting for the first numbers.")
     }
 
     var body: some View {

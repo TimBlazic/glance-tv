@@ -25,15 +25,54 @@ import Testing
             return await calls.next() < 3 ? nil : Data(#"{"usage_report":{"rate_limits":{"limits":[{"kind":"session","percent":5}]}}}"#.utf8)
         }
         #expect(await usage.read(now: now) == .signedOut)
-        #expect(await usage.read(now: now + 1_190) == nil)
-        #expect(await usage.read(now: now + 1_200) == .signedOut)
-        #expect(await usage.read(now: now + 3_500) == nil)
+        #expect(await usage.read(now: now + 59) == nil)
+        #expect(await usage.read(now: now + 60) == .signedOut)
+        #expect(await usage.read(now: now + 179) == nil)
         // Right after signing in, the person does not have to wait.
         #expect(await usage.read(isAsked: true, now: now + 3_501) == .limits([UsageMeter(tool: "Claude", window: .fiveHours, percent: 5)], read: now + 3_501))
         #expect(await usage.read(isAsked: true, now: now + 3_530) == nil)
         #expect(await usage.read(now: now + 4_000) == nil)
         #expect(await usage.read(now: now + 4_101) != nil)
         #expect(await calls.count == 4)
+    }
+
+    /// Claude Code sends null when Claude refuses because it was asked too often.
+    @Test func keepsTheLastNumbersWhenClaudeRefuses() async throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let resets = now + 7_200, report = #"{"usage_report":{"rate_limits":{"limits":[{"kind":"session","percent":5,"resets_at":"2027-01-15T10:00:00Z"},{"kind":"weekly_all","percent":40,"resets_at":null}]}}}"#
+        let refused = #"{"usage_report":{"rate_limits":{"limits":null,"extra_usage":{}}}}"#
+        let first = ClaudeUsage(file: file) { _ in Data(report.utf8) }
+        #expect(await first.saved(now: now) == nil)
+        _ = await first.read(now: now)
+
+        let restarted = ClaudeUsage(file: file) { Data(($0.first == "auth" ? #"{"loggedIn": true}"# : refused).utf8) }
+        var time = now
+        for wait in [0, 60, 120, 300, 600, 600] as [TimeInterval] {
+            if wait > 0 { #expect(await restarted.read(now: time + wait - 1) == nil) }
+            time += wait
+            #expect(await restarted.read(now: time) == .noAnswer)
+        }
+        #expect(await restarted.read(isAsked: true, now: time + 1) == .noAnswer)
+        #expect(await restarted.saved(now: time)?.read == now)
+        #expect(await restarted.saved(now: time)?.meters.map(\.percent) == [5, 40])
+        #expect(await restarted.saved(now: resets)?.meters.map(\.percent) == [40])
+        #expect(await restarted.saved(now: now + 7 * 86_400) == nil)
+
+        let signedOut = ClaudeUsage(file: file) { $0.first == "auth" ? Data(#"{"loggedIn": false}"#.utf8) : nil }
+        #expect(await signedOut.read(now: time) == .signedOut)
+        #expect(await signedOut.saved(now: time) == nil)
+    }
+
+    @Test func survivesASlowAnswer() async {
+        let usage = ClaudeUsage { _ in
+            try? await Task.sleep(for: .milliseconds(200))
+            return Data(#"{"usage_report":{"rate_limits":{"limits":[{"kind":"session","percent":5}]}}}"#.utf8)
+        }
+        async let first = usage.read(now: now)
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await usage.read(isAsked: true, now: now) == nil)
+        #expect(await first == .limits([UsageMeter(tool: "Claude", window: .fiveHours, percent: 5)], read: now))
     }
 
     @Test func neverAsksAgainWhenItCostSomething() async {

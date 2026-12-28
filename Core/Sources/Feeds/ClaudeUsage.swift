@@ -9,15 +9,28 @@ public actor ClaudeUsage {
         case signedOut, noAnswer, missing
     }
 
+    /// The last numbers, also after a restart. Claude often refuses to answer for some minutes when several apps ask for the same report.
+    public struct Limits: Codable, Equatable, Sendable {
+        public var meters: [UsageMeter]
+        public var read: Date
+
+        public init(meters: [UsageMeter], read: Date) {
+            self.meters = meters
+            self.read = read
+        }
+    }
+
     public typealias Run = @Sendable (_ arguments: [String]) async -> Data?
 
     private let run: Run?
+    private let file: URL?
     private var last: Date?
     private var failures = 0
     private var isReading = false
     private var hasCost = false
 
-    public init(folder: URL) {
+    public init(folder: URL, file: URL) {
+        self.file = file
         let home = URL.homeDirectory.path
         let places = ["\(home)/.local/bin/claude", "\(home)/.claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
         if let path = places.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
@@ -27,18 +40,41 @@ public actor ClaudeUsage {
         }
     }
 
-    init(run: Run?) { self.run = run }
+    init(file: URL? = nil, run: Run?) {
+        self.file = file
+        self.run = run
+    }
 
-    /// Nil when it is not time to ask yet: every ten minutes, and up to every hour while Claude Code does not answer.
+    /// Without the windows that have started over since.
+    public func saved(now: Date = .now) -> Limits? {
+        guard let file, let data = try? Data(contentsOf: file), var limits = try? JSONDecoder().decode(Limits.self, from: data) else { return nil }
+        limits.meters.removeAll { ($0.resets ?? limits.read + ($0.window == .week ? 7 * 86_400 : 5 * 3_600)) <= now }
+        return limits.meters.isEmpty ? nil : limits
+    }
+
+    public func forget() {
+        if let file { try? FileManager.default.removeItem(at: file) }
+        last = nil
+        failures = 0
+    }
+
+    /// Nil when it is not time to ask yet: every ten minutes, and sooner after a failure.
     /// When the person asks, a minute after the last answer is enough.
     public func read(isAsked: Bool = false, now: Date = .now) async -> Reading? {
-        let pause: TimeInterval = isAsked ? (failures == 0 ? 60 : 0) : min(3_600, 600 * pow(2, Double(failures)))
+        let pause: TimeInterval = isAsked ? (failures == 0 ? 60 : 0) : [600, 60, 120, 300][failures < 4 ? failures : 0]
         guard !isReading, !hasCost, last.map({ now.timeIntervalSince($0) >= pause }) ?? true else { return nil }
         isReading = true
         defer { isReading = false }
         let reading = await ask(now)
         last = now
-        if case .limits = reading { failures = 0 } else { failures += 1 }
+        if case .limits(let meters, let read) = reading {
+            failures = 0
+            if let file { try? JSONEncoder().encode(Limits(meters: meters, read: read)).write(to: file, options: .atomic) }
+        } else {
+            failures += 1
+            // The next person to sign in may be someone else.
+            if reading == .signedOut, let file { try? FileManager.default.removeItem(at: file) }
+        }
         return reading
     }
 
