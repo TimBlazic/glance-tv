@@ -73,7 +73,7 @@ enum Demo {
                 post("One screen for my whole week", -10, 41_300, 1_204, 96),
                 post("Why I stopped using five apps", -14, 22_700, 640, 52),
                 post("Four agents, one evening", -18, 18_900, 512, 44),
-            ])),
+            ], month: .init(start: start(.month), views: 104_380, posts: 9, updated: now))),
             calendar: .connected(updated: now, [
                 CalendarEvent(id: "1", title: "Client call", start: at(0, 23, 30), end: at(0, 23, 55), origin: .google),
                 CalendarEvent(id: "2", title: "Dentist", start: at(1, 9, 30), origin: .apple),
@@ -155,8 +155,10 @@ enum Demo {
         }
         if var stats = snapshot.x.value {
             stats.followers = 1_234_567
+            stats.month?.views = 123_456_789
+            stats.month?.updated = now - 4 * 86_400
             stats.posts = (0..<5).map { .init(id: "\($0)", text: $0 == 2 ? "Short one" : text, date: now - Double($0) * 90_000, views: 12_345, likes: 1_234, reposts: 3, replies: 123) }
-            snapshot.x = .connected(updated: now, stats)
+            snapshot.x = .failing("This month's $2 for X is used up", updated: now, stats)
         }
         snapshot.calendar = .connected(updated: now, (-14...60).flatMap { fullDay($0, now: now, notes: text) })
         return snapshot
@@ -178,7 +180,7 @@ enum Demo {
         Snapshot(
             made: now, firstName: "Demo", agents: .connected(updated: now, Agents(questions: [])), usage: .failing("Claude Code is not signed in on your Mac", updated: now, Usage(meters: [])),
             earnings: .connected(updated: now, Earnings(periods: [.init(kind: .month, start: now, total: [], before: [], bars: [0])], recurring: [], subscribers: 0, latest: [])),
-            x: .connected(updated: now, XStats(name: "Demo", handle: "demo", followers: 12)), calendar: .connected(updated: now, []),
+            x: .connected(updated: now, XStats(name: "Demo", handle: "demo", followers: 12, month: .init(start: Calendar.current.dateInterval(of: .month, for: now)!.start, views: 0, posts: 0, updated: now))), calendar: .connected(updated: now, []),
             vision: .connected(updated: now, Vision(year: 2027, goals: []))
         )
     }

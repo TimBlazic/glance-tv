@@ -41,10 +41,17 @@ struct XView: View {
                 .focused($isRefreshFocused)
                 .buttonStyle(PillButtonStyle(height: 56, color: .ink.opacity(0.1), text: .ink, focusedColor: .ink, focusedText: .paper))
             // What just happened, what is wrong, or when it was read.
-            if let text = refresh.isRunning ? "Asking X" : refresh.result.flatMap({ $0 == "Updated" ? nil : $0 }) ?? (source.value == nil ? nil : source.problem) ?? source.updated.map({ "Updated \(Calendar.current.isDate($0, inSameDayAs: now) ? "" : "\($0.recentDay(now: now)) ")\($0.clock)" }) {
+            let status = refresh.isRunning ? "Asking X" : refresh.result.flatMap({ $0 == "Updated" ? nil : $0 }) ?? (source.value == nil ? nil : source.problem) ?? source.updated.map({ "Updated \(Calendar.current.isDate($0, inSameDayAs: now) ? "" : "\($0.recentDay(now: now)) ")\($0.clock)" })
+            if let text = status.map({ $0 + olderPosts }) {
                 Text(text).foregroundStyle(Color.ink).lineLimit(2).minimumScaleFactor(0.8)
             }
         }
+    }
+
+    /// The posts can be older than the followers.
+    private var olderPosts: String {
+        guard !refresh.isRunning, let read = source.value?.month(now: now)?.updated, let updated = source.updated, !Calendar.current.isDate(read, inSameDayAs: updated) else { return "" }
+        return ". Posts read \(read.dayAndMonth)"
     }
 
     private func newThisWeek(_ stats: XStats) -> String? {
@@ -87,10 +94,11 @@ struct XView: View {
         let week = stats.posts.filter { $0.date > now - 7 * 86_400 }
         let best = stats.bestPosts(since: calendar.dateInterval(of: .month, for: now)!.start)
         return VStack(alignment: .leading, spacing: 0) {
+            let month = stats.month(now: now)
             HStack(alignment: .top, spacing: 20) {
-                number("Views, posts this week", week.reduce(0) { $0 + $1.views })
-                Spacer()
-                number("Replies", week.reduce(0) { $0 + $1.replies })
+                number(month?.posts == 0 ? "No posts yet this month" : "Views on this month's posts", month.flatMap { $0.posts == 0 ? nil : $0.views })
+                Spacer(minLength: 0)
+                number("This week's", week.reduce(0) { $0 + $1.views }).layoutPriority(-1)
             }
             HStack(spacing: 8) {
                 tab("Latest", isOn: !showsBest) { showsBest = false }
@@ -108,10 +116,10 @@ struct XView: View {
         .placed(x: 80, y: 392)
     }
 
-    private func number(_ label: String, _ value: Int) -> some View {
+    private func number(_ label: String, _ value: Int?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(label).lineLimit(1).opacity(0.64)
-            PixelText(value.formatted(.number.locale(.app)), size: 80)
+            PixelText(value?.formatted(.number.locale(.app)) ?? "-", size: 60)
         }
     }
 
