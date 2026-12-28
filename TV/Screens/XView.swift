@@ -4,52 +4,41 @@ import SwiftUI
 struct XView: View {
     let source: Source<XStats>
     let now: Date
-    @State var showsProfile = false
     @State private var showsBest = false
-    @FocusState private var focused: Control?
-    private enum Control { case profile, close }
+    @FocusState private var isRefreshFocused: Bool
     @Environment(\.refresh) private var refresh
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.peach
-            Group {
-                Clock(now: now, note: source.note(now: now, freshFor: 36 * 3_600)).foregroundStyle(Color.ink)
-                if let stats = source.value {
-                    followers(stats).foregroundStyle(Color.ink)
-                    posts(stats)
-                } else {
-                    Message(title: source.problem ?? "Not connected", detail: "Open \(Bundle.main.appName) on your Mac to connect X.")
-                        .foregroundStyle(Color.ink).placed(x: 80, y: 190)
-                }
-                if source.value != nil {
-                    refreshRow.frame(width: 620, alignment: .leading).acrossTheScreen(alignment: .trailing).placed(x: 80, y: 312)
-                } else if source.problem != nil {
-                    refreshRow.acrossTheScreen().placed(x: 80, y: 340)
-                }
-                HStack(spacing: 28) {
-                    BackButton(isOnLight: true)
-                    Text("Followers on X").foregroundStyle(Color.ink)
-                    if source.value != nil {
-                        Button("Open my X") { showsProfile = true }
-                            .buttonStyle(PillButtonStyle(color: .ink.opacity(0.1), text: .ink, focusedColor: .ink, focusedText: .paper))
-                            .focused($focused, equals: .profile)
-                    }
-                }
-                .acrossTheScreen()
-                .placed(x: 80, y: 46)
+            Clock(now: now, note: source.note(now: now, freshFor: 36 * 3_600)).foregroundStyle(Color.ink)
+            if let stats = source.value {
+                followers(stats).foregroundStyle(Color.ink)
+                posts(stats)
+            } else {
+                Message(title: source.problem ?? "Not connected", detail: "Open \(Bundle.main.appName) on your Mac to connect X.")
+                    .foregroundStyle(Color.ink).placed(x: 80, y: 190)
             }
-            .disabled(showsProfile)
-            if showsProfile, let stats = source.value { profile(stats) }
+            if source.value != nil {
+                refreshRow.frame(width: 620, alignment: .leading).acrossTheScreen(alignment: .trailing).placed(x: 80, y: 312)
+            } else if source.problem != nil {
+                refreshRow.acrossTheScreen().placed(x: 80, y: 340)
+            }
+            HStack(spacing: 28) {
+                BackButton(isOnLight: true)
+                Text("Followers on X").foregroundStyle(Color.ink)
+            }
+            .acrossTheScreen()
+            .placed(x: 80, y: 46)
         }
         .screen()
-        .defaultFocus($focused, .profile, priority: .userInitiated)
-        .animation(.easeOut(duration: 0.25), value: showsProfile)
+        .defaultFocus($isRefreshFocused, true, priority: .userInitiated)
     }
 
     private var refreshRow: some View {
         HStack(spacing: 24) {
             RefreshButton(part: .x)
+                .focused($isRefreshFocused)
                 .buttonStyle(PillButtonStyle(height: 56, color: .ink.opacity(0.1), text: .ink, focusedColor: .ink, focusedText: .paper))
             // What just happened, what is wrong, or when it was read.
             if let text = refresh.isRunning ? "Asking X" : refresh.result.flatMap({ $0 == "Updated" ? nil : $0 }) ?? (source.value == nil ? nil : source.problem) ?? source.updated.map({ "Updated \(Calendar.current.isDate($0, inSameDayAs: now) ? "" : "\($0.recentDay(now: now)) ")\($0.clock)" }) {
@@ -109,7 +98,7 @@ struct XView: View {
             }
             .padding(EdgeInsets(top: 34, leading: 0, bottom: 18, trailing: 0))
             let shown = (showsBest ? best : stats.latestPosts).prefix(3)
-            ForEach(shown) { PostRow(post: $0, size: 27, lines: 1).padding(.vertical, 14).overlay(alignment: .top) { Color.paper.opacity(0.15).frame(height: 1) } }
+            ForEach(shown) { PostRow(post: $0).padding(.vertical, 14).overlay(alignment: .top) { Color.paper.opacity(0.15).frame(height: 1) } }
             if shown.isEmpty { Text(showsBest ? "No posts this month yet" : "No posts yet").opacity(0.64) }
         }
         .padding(EdgeInsets(top: 34, leading: 38, bottom: 0, trailing: 38))
@@ -131,62 +120,14 @@ struct XView: View {
             .buttonStyle(PillButtonStyle(height: 56, color: isOn ? .paper.opacity(0.28) : .clear))
             .accessibilityAddTraits(isOn ? .isSelected : [])
     }
-
-    private func profile(_ stats: XStats) -> some View {
-        ZStack(alignment: .topLeading) {
-            Color.ink.opacity(0.55)
-            ZStack(alignment: .topLeading) {
-                Color.ink
-                Backdrop(.pyrenees, side: 960).frame(width: 800, height: 250).clipped()
-                PixelText(String(stats.name.prefix(1)).uppercased(), size: 80)
-                    .frame(width: 132, height: 132).background(Color.blue, in: .circle)
-                    .padding(8).background(Color.ink, in: .circle)
-                    .placed(x: 60, y: 176)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(stats.name).font(.text(44, .medium))
-                    Text("@\(stats.handle)").opacity(0.64)
-                    HStack(spacing: 36) {
-                        Text("\(stats.followers.formatted(.number.locale(.app))) followers")
-                        if let new = newThisWeek(stats) { Text(new) }
-                    }
-                    .padding(.top, 18)
-                }
-                .lineLimit(1)
-                .placed(x: 60, y: 346, width: 660)
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(stats.latestPosts.prefix(3)) {
-                        PostRow(post: $0, size: 31, lines: 2).padding(.vertical, 22).overlay(alignment: .top) { Color.paper.opacity(0.2).frame(height: 1) }
-                    }
-                }
-                .placed(x: 60, y: 552, width: 660)
-                Button("Close") { close() }
-                    .buttonStyle(PillButtonStyle())
-                    .focused($focused, equals: .close)
-                    .frame(width: 720, alignment: .trailing)
-                    .placed(x: 0, y: 46)
-            }
-            .frame(width: 800, height: 1080, alignment: .topLeading)
-            .clipped()
-            .placed(x: 1120, y: 0)
-        }
-        .onAppear { focused = .close }
-        .onExitCommand { close() }
-    }
-
-    private func close() {
-        showsProfile = false
-        focused = .profile
-    }
 }
 
 private struct PostRow: View {
     let post: XStats.Post
-    let size: CGFloat
-    let lines: Int
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(post.text).font(.text(size, .medium)).lineLimit(lines)
+            Text(post.text).font(.text(27, .medium)).lineLimit(1)
             HStack {
                 Text("\(post.views.formatted(.number.locale(.app))) views")
                 Spacer()

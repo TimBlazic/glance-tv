@@ -213,7 +213,6 @@ struct DemoHome: View {
             case "connected": ConnectedView {}
             case "music": HomeView(snapshot: snapshot, opening: Demo.song)
             case "period": EarnedView(source: snapshot?.earnings ?? .notConnected, now: .now, isChoosing: true)
-            case "profile": XView(source: snapshot?.x ?? .notConnected, now: .now, showsProfile: true)
             // -first <number> starts the row that many days after today, or before it with an m in front. -day opens the details of a day the same way.
             case "days":
                 WeekView(
