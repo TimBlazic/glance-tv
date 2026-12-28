@@ -114,8 +114,17 @@ enum Demo {
         return snapshot
     }
 
+    /// -home agents,mrr,week shows only these, in this order. -home none shows no part. -later does the same after a few seconds.
+    static func home(_ key: String = "home") -> HomeLayout? {
+        UserDefaults.standard.string(forKey: key).map { names in
+            let on = names.split(separator: ",").compactMap { HomePart(rawValue: String($0)) }
+            return HomeLayout(items: on.map { .init($0) } + HomePart.allCases.filter { !on.contains($0) }.map { .init($0, isOn: false) })
+        }
+    }
+
     static func named(_ name: String?) -> Snapshot? {
         var snapshot = state(name)
+        snapshot?.home = home()
         snapshot?.calendars = name == "long" ? (0..<16).map {
             SharedCalendar(id: "\($0)", name: "\($0 + 1) Everything the whole office needs to know", account: ["iCloud", "Gmail", "A company with a long name", "Other"][$0 / 4], color: 0x465CD6 + $0 * 9_000)
         } : [
@@ -127,7 +136,7 @@ enum Demo {
             for index in snapshot?.calendars?.indices ?? 0..<0 { snapshot?.calendars?[index].isOn = false }
             snapshot?.calendar = .connected(updated: .now, [])
         }
-        return snapshot
+        return snapshot?.forHome
     }
 
     private static func state(_ name: String?) -> Snapshot? {
@@ -195,6 +204,12 @@ struct DemoHome: View {
 
     var body: some View {
         screen.task {
+            guard let later = Demo.home("later") else { return }
+            try? await Task.sleep(for: .seconds(6))
+            snapshot?.home = later
+            snapshot = snapshot?.forHome
+        }
+        .task {
             guard ProcessInfo.processInfo.arguments.contains("-busy") else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))

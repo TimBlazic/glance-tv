@@ -12,6 +12,47 @@ import XCTest
     func testHomeWithLittle() { check(nil, from: ["empty", "none"]) }
     func testHomeWithProblems() { check(nil, from: ["broken"]) }
 
+    /// The places themselves are checked for every choice in HomeLayoutTests.
+    func testHomeWithChosenParts() {
+        let choices: [(String, Int)] = [
+            ("none", 0), ("vision", 1), ("usage", 1), ("earned", 1), ("agents,vision", 2), ("week,vision", 2), ("views,mrr,vision", 3), ("agents,followers", 2),
+            ("earned,mrr,followers,views", 4), ("agents,earned,mrr,followers,views", 5), ("week,usage,agents,views,earned,vision", 6), ("week,agents,usage", 3),
+            ("week,agents,usage,earned,mrr,followers,views,vision", 8), ("usage,week,earned,mrr,followers,views,vision", 7), ("mrr,week", 2),
+        ]
+        for (home, count) in choices { check(nil, from: ["normal"], ["-home", home], count: count + 3) }
+    }
+
+    /// Turned off on the Mac while it has focus, or while its screen is open.
+    func testPartsTurnedOffWhileInUse() {
+        for (later, expected) in [("week,usage", "This week"), ("earned,agents", "Agents need you"), ("none", "Change background")] {
+            app.launchArguments = ["-demo", "-busy", "-later", later]
+            app.launch()
+            XCTAssert(app.buttons.firstMatch.waitForExistence(timeout: 20))
+            sleep(1)
+            if expected == "Agents need you" { press(.right); XCTAssert(press(.up).hasPrefix("Earned"), label); XCTAssert(press(.right).hasPrefix("MRR"), label) }
+            sleep(7)
+            XCTAssert(label.hasPrefix(expected), "\(later): \(label) has focus")
+        }
+        launch("week", "normal", ["-later", "mrr,vision"])
+        XCTAssert(app.buttons["Change background"].waitForExistence(timeout: 12), "the screen stays open")
+        sleep(1)
+        XCTAssert(label.hasPrefix("MRR"), label)
+        launch("week", "normal", ["-later", "week"])
+        sleep(8)
+        XCTAssert(app.buttons["Back to home"].exists, "the screen closes")
+    }
+
+    func testViewsOpenX() {
+        app.launchArguments = ["-demo", "-busy", "-home", "views"]
+        app.launch()
+        XCTAssert(app.buttons.firstMatch.waitForExistence(timeout: 20))
+        sleep(1)
+        XCTAssert(label.hasPrefix("Views on this month's posts"), label)
+        press(.select)
+        XCTAssert(app.buttons["Best this month"].waitForExistence(timeout: 5))
+        XCTAssert(press(.menu).hasPrefix("Views on this month's posts"), label)
+    }
+
     /// Goes round the home screen, opens everything and expects to come back to the same place.
     func testHomeOpensAndReturns() {
         app.launchArguments = ["-demo", "-busy"]
@@ -166,13 +207,14 @@ import XCTest
     func testSent() { check("sent") }
     func testMusic() { check("music", from: ["normal"]) }
 
-    private func check(_ screen: String?, from states: [String] = ["normal", "long", "empty", "broken"]) {
+    private func check(_ screen: String?, from states: [String] = ["normal", "long", "empty", "broken"], _ more: [String] = [], count: Int? = nil) {
         for state in states {
-            app.launchArguments = ["-demo", "-busy", "-data", state] + (screen.map { ["-screen", $0] } ?? [])
+            app.launchArguments = ["-demo", "-busy", "-data", state] + (screen.map { ["-screen", $0] } ?? []) + more
             app.launch()
-            let name = "\(screen ?? "home"), \(state)"
+            let name = ([screen ?? "home", state] + more).joined(separator: ", ")
             XCTAssert(app.buttons.firstMatch.waitForExistence(timeout: 20), "\(name): no button")
             let all = Set(app.buttons.allElementsBoundByIndex.filter { $0.isEnabled }.map(Self.id))
+            if let count { XCTAssertEqual(all.count, count, "\(name): \(all.sorted())") }
             let reached = walk()
             XCTAssertFalse(reached.isEmpty, "\(name): nothing has focus")
             print("REACHED \(name): \(reached.sorted())")

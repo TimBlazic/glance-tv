@@ -1,10 +1,6 @@
 import Core
 import SwiftUI
 
-extension Locale {
-    static let app = Locale(identifier: "en_GB")
-}
-
 extension Date {
     var clock: String { formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(.app)) }
     var dayName: String { formatted(.dateTime.weekday(.wide).locale(.app)) }
@@ -78,11 +74,6 @@ extension CalendarEvent {
 extension Usage {
     /// Without limits that have started over since they were read.
     func meters(now: Date) -> [UsageMeter] { meters.filter { $0.resets.map { $0 > now } ?? true } }
-}
-
-extension [Money] {
-    var main: String { first?.formatted() ?? "0" }
-    var others: String? { count > 1 ? "and " + dropFirst().map { $0.formatted() }.joined(separator: ", ") : nil }
 }
 
 struct PictureLookup: Sendable {

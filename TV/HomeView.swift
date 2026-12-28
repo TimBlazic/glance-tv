@@ -35,6 +35,12 @@ struct HomeView: View {
             .animation(.easeOut(duration: 0.25), value: path)
         }
         .onChange(of: opening?.id, initial: true) { if opening != nil { (path, lastItem) = ([.sent], "sent") } }
+        .onChange(of: snapshot?.home) { _, home in
+            // A screen closes when nothing on Home leads to it any more.
+            guard let open = path.first, HomePart.allCases.contains(where: { $0.screen == open }) else { return }
+            // Not in the same update in which it loses its content, or focus goes to the first button on Home.
+            if !(home ?? .standard).shown.contains(where: { $0.screen == open }) { Task { path = [] } }
+        }
     }
 
     private func back() { if !path.isEmpty { path.removeLast() } }
