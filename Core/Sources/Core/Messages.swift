@@ -20,6 +20,7 @@ enum ToMac: Codable, Sendable {
     case opened(SentLink.ID)
     case stopVideo(UUID)
     case refresh(Refresh)
+    case calendar(SharedCalendar.ID, isOn: Bool)
 }
 
 /// What the person asked to be read again.

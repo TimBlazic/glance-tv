@@ -47,7 +47,7 @@ struct HomeView: View {
                 path.append(.agent($0.id))
             }
         case .agent(let id): AgentView(question: snapshot.agents.value?.questions.first { $0.id == id }, now: now)
-        case .week: WeekView(source: snapshot.calendar, now: now)
+        case .week: WeekView(source: snapshot.calendar, calendars: snapshot.calendars ?? [], now: now)
         case .earned: EarnedView(source: snapshot.earnings, now: now)
         case .vision: VisionView(source: snapshot.vision, now: now)
         case .x: XView(source: snapshot.x, now: now)

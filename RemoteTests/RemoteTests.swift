@@ -45,12 +45,15 @@ import XCTest
         for _ in 0..<9 { seen.append(press(.right)) }
         XCTAssertEqual(Set(seen).count, 10, "\(seen)")
         XCTAssert(app.buttons["Today"].exists && !app.buttons[today].exists)
-        XCTAssertEqual(press(.up), "Today")
+        XCTAssertEqual(press(.up), "Calendars")
         XCTAssertEqual(press(.up), "Back to home")
-        XCTAssertEqual(press(.down), "Today")
+        XCTAssertEqual(press(.down), "Calendars")
+        XCTAssertEqual(press(.left), "Today")
         XCTAssertEqual(press(.select), today)
         XCTAssertFalse(app.buttons["Today"].exists)
+        XCTAssertEqual(press(.up), "Calendars")
         XCTAssertEqual(press(.up), "Back to home")
+        XCTAssertEqual(press(.down), "Calendars")
         XCTAssertEqual(press(.down), today)
         seen = [today]
         for _ in 0..<4 { seen.append(press(.left)) }
@@ -92,6 +95,45 @@ import XCTest
             XCTAssertEqual(press(.menu), day, state)
             XCTAssertFalse(app.buttons["Close"].exists, state)
         }
+    }
+
+    func testCalendars() {
+        launch("week", "normal")
+        XCTAssertEqual(press(.up), "Calendars")
+        XCTAssertEqual(press(.select), "Family, iCloud, on")
+        XCTAssertEqual(press(.select), "Family, iCloud, off")
+        XCTAssertEqual(press(.down), "Home, iCloud, on")
+        XCTAssertEqual(press(.down), "Work, Gmail, on")
+        for way in [.down, .left, .right] as [XCUIRemote.Button] { XCTAssertEqual(press(way), "Work, Gmail, on") }
+        press(.select)
+        press(.up)
+        XCTAssertEqual(press(.select), "Home, iCloud, off")
+        // With the last one off there is nothing to show but the way back to this list.
+        XCTAssertEqual(press(.menu), "Choose calendars")
+        XCTAssertEqual(press(.up), "Back to home")
+        XCTAssertEqual(press(.down), "Choose calendars")
+        XCTAssertEqual(press(.select), "Family, iCloud, off")
+        XCTAssertEqual(press(.select), "Family, iCloud, on")
+        XCTAssertEqual(press(.up), "Close")
+        XCTAssertEqual(press(.select), "Calendars")
+    }
+
+    func testCalendarsWhileTheMacIsAway() {
+        launch("week", "normal", ["-away", "YES"])
+        press(.up)
+        XCTAssertEqual(press(.select), "Close")
+        XCTAssertEqual(press(.down), "Family, iCloud, on")
+        XCTAssertEqual(press(.select), "Family, iCloud, on")
+        XCTAssertEqual(press(.menu), "Calendars")
+    }
+
+    func testManyCalendars() {
+        launch("days", "long", ["-choosing", "YES"])
+        var seen: Set = [label]
+        for _ in 0..<17 { seen.insert(press(.down)) }
+        XCTAssertEqual(seen.count, 16, "\(seen)")
+        for _ in 0..<17 { press(.up) }
+        XCTAssertEqual(label, "Close")
     }
 
     private func launch(_ screen: String, _ state: String, _ more: [String] = []) {

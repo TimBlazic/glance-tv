@@ -148,7 +148,7 @@ struct HorizonView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("This week")
             let events = snapshot.calendar.value?.thisWeek(now: now) ?? []
-            if events.isEmpty { NotConnected(source: snapshot.calendar, empty: "Nothing planned") } else { EventRows(events: Array(events.prefix(4)), now: now) }
+            if events.isEmpty { NotConnected(source: snapshot.calendar, empty: snapshot.calendars?.isAllOff == true ? "No calendars selected" : "Nothing planned") } else { EventRows(events: Array(events.prefix(4)), now: now) }
         }
     }
 

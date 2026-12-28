@@ -9,6 +9,7 @@ struct SetupView: View {
             switch dashboard.page {
             case .sources: SourcesPage(dashboard: dashboard)
             case .limits: LimitsPage(dashboard: dashboard)
+            case .calendars: CalendarsPage(dashboard: dashboard)
             case .stripe: StripePage(dashboard: dashboard)
             case .x: XPage(dashboard: dashboard)
             case .code: CodePage(dashboard: dashboard)

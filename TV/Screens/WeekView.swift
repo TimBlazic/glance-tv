@@ -4,44 +4,62 @@ import SwiftUI
 /// Seven days in a row. Going past the last or the first one moves the row by a day.
 struct WeekView: View {
     let source: Source<[CalendarEvent]>
+    var calendars: [SharedCalendar] = []
     let now: Date
     /// The first day shown, counted from today.
     @State var first = 0
     /// The day whose details are open.
     @State var opened: Date?
-    @FocusState private var focused: Date?
+    @State var showsCalendars = false
+    private enum Place: Hashable { case day(Date), calendars }
+    @FocusState private var focused: Place?
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             PhotoHeader(landscape: .meadow, top: 150, height: 462)
             PixelText(title, size: 130, glows: true).placed(x: 292, y: 64, width: 1130)
             Clock(now: now, note: source.note(now: now))
-            if let events = source.value {
-                row(events)
-                if !(first...first + 6).contains(0) {
-                    Button("Today") { showToday() }
-                        .buttonStyle(PillButtonStyle(height: 56, color: .paper.opacity(0.16)))
-                        .acrossTheScreen(alignment: .trailing)
-                        .placed(x: 80, y: 156)
+            if source.value != nil, calendars.isAllOff {
+                VStack(alignment: .leading, spacing: 34) {
+                    Message(title: "No calendars selected", detail: "Turn on at least one to see your events.")
+                    Button("Choose calendars") { showsCalendars = true }
+                        .buttonStyle(PillButtonStyle(color: .paper.opacity(0.16)))
+                        .focused($focused, equals: .calendars)
                 }
+                .acrossTheScreen()
+                .placed(x: 80, y: 276)
+            } else if let events = source.value {
+                row(events)
+                HStack(spacing: 14) {
+                    if !(first...first + 6).contains(0) { Button("Today") { showToday() } }
+                    if !calendars.isEmpty { Button("Calendars") { showsCalendars = true }.focused($focused, equals: .calendars) }
+                }
+                .buttonStyle(PillButtonStyle(height: 56, color: .paper.opacity(0.16)))
+                .acrossTheScreen(alignment: .trailing)
+                .placed(x: 80, y: 162)
             } else {
                 Message(title: source.problem ?? "Not connected", detail: "Open \(Bundle.main.appName) on your Mac to connect your calendar.").placed(x: 80, y: 276)
             }
             BackButton().acrossTheScreen().placed(x: 80, y: 78)
         }
-        .disabled(opened != nil)
+        .disabled(opened != nil || showsCalendars)
         .frame(width: 1920, height: 1080, alignment: .topLeading)
-        .overlay { Color.ink.opacity(opened == nil ? 0 : 0.5) }
+        .overlay { Color.ink.opacity(opened == nil && !showsCalendars ? 0 : 0.5) }
         .overlay(alignment: .trailing) {
             if let opened {
                 DayDrawer(day: opened, events: source.value?.on(opened) ?? [], now: now) { close() }
-                    .transition(.move(edge: .trailing))
+            } else if showsCalendars {
+                CalendarsDrawer(calendars: calendars) {
+                    showsCalendars = false
+                    Task { focused = .calendars }
+                }
             }
         }
         .screen()
         .animation(.easeOut(duration: 0.25), value: opened)
-        .defaultFocus($focused, day(first), priority: .userInitiated)
-        .onChange(of: focused) { if let focused { show(focused) } }
+        .animation(.easeOut(duration: 0.25), value: showsCalendars)
+        .defaultFocus($focused, calendars.isAllOff ? .calendars : .day(day(first)), priority: .userInitiated)
+        .onChange(of: focused) { if case .day(let date) = focused { show(date) } }
     }
 
     private var title: String {
@@ -66,14 +84,14 @@ struct WeekView: View {
 
     private func showToday() {
         withAnimation(.easeOut(duration: 0.25)) { first = 0 }
-        Task { focused = day(0) }
+        Task { focused = .day(day(0)) }
     }
 
     private func close() {
-        let day = opened
+        let place = opened.map(Place.day)
         opened = nil
         // The row takes focus again only after it is enabled.
-        Task { focused = day }
+        Task { focused = place }
     }
 
     /// The days next to the row are there but not seen, so that the remote has somewhere to go.
@@ -84,8 +102,8 @@ struct WeekView: View {
                 if CalendarDays.range.contains(offset) {
                     Button { opened = date } label: { card(date, events.on(date), isBig: offset == first) }
                         .buttonStyle(CardButtonStyle(scale: 1))
-                        .focused($focused, equals: date)
-                        .zIndex(focused == date ? 1 : 0)
+                        .focused($focused, equals: .day(date))
+                        .zIndex(focused == .day(date) ? 1 : 0)
                         .opacity(isShown ? 1 : 0.012)
                         .accessibilityLabel(label(date, events.on(date)))
                         .id(date)
@@ -201,15 +219,9 @@ private struct DayDrawer: View {
             .scrollIndicators(.hidden)
             .padding(.top, 34)
         }
-        .padding(EdgeInsets(top: 60, leading: 50, bottom: 0, trailing: 80))
-        .frame(width: 860, height: 1080, alignment: .topLeading)
-        .background(Color.ink)
-        .foregroundStyle(Color.paper)
-        .compositingGroup()
-        .shadow(color: .black.opacity(0.6), radius: 60)
+        .drawer(close: close)
         // Focus stays on the day below unless it is moved.
         .task { focused = events.first.map { .event($0.id) } ?? .close }
-        .onExitCommand(perform: close)
     }
 
     private func row(_ event: CalendarEvent) -> some View {

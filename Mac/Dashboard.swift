@@ -6,7 +6,7 @@ import SwiftUI
 /// Reads every connected source and keeps the TV up to date.
 @MainActor @Observable
 final class Dashboard {
-    enum Page: String { case sources, limits, stripe, x, code, goals, look, phone }
+    enum Page: String { case sources, limits, calendars, stripe, x, code, goals, look, phone }
 
     struct Choices: Codable {
         var firstName: String?
@@ -14,6 +14,8 @@ final class Dashboard {
         /// Optional, because choices saved by an older version do not have it.
         var usesLimits: Bool?
         var usesCalendar = false
+        /// Optional like the one above. What is not in it is shown, also a calendar that was just added.
+        var hiddenCalendars: Set<String>?
         var vision: Vision?
         var background: Photo?
         var sent: [SentLink] = []
@@ -27,6 +29,8 @@ final class Dashboard {
     private(set) var choices: Choices { didSet { save() } }
     private(set) var hasStripe: Bool
     private(set) var hasX: Bool
+    /// With the full names of accounts, which only this Mac shows.
+    var calendars: [SharedCalendar] = []
     private(set) var isSending = false
     private(set) var linkFolderProblem: String?
     private(set) var isRefreshing = false
@@ -71,6 +75,7 @@ final class Dashboard {
         session.snapshot = Snapshot(made: .now)
         session.onOpened = { [weak self] id in self?.markOpened(id) }
         session.onRefresh = { [weak self] part in await self?.refresh(part) }
+        session.onCalendar = { [weak self] in self?.setCalendar($0, isOn: $1) }
         publishChoices()
     }
 
@@ -227,9 +232,21 @@ final class Dashboard {
         readCalendar()
     }
 
+    func setCalendar(_ id: SharedCalendar.ID, isOn: Bool) {
+        guard let index = calendars.firstIndex(where: { $0.id == id }) else { return }
+        calendars[index].isOn = isOn
+        var hidden = choices.hiddenCalendars ?? []
+        if isOn { hidden.remove(id) } else { hidden.insert(id) }
+        choices.hiddenCalendars = hidden
+        readCalendar()
+    }
+
     private func readCalendar() {
-        let isOn = choices.usesCalendar, events = isOn && calendar.isAllowed ? calendar.read() : nil
+        let isOn = choices.usesCalendar, canRead = isOn && calendar.isAllowed
+        if canRead { calendars = calendar.calendars(off: choices.hiddenCalendars ?? []) } else if !isOn { calendars = [] }
+        let shown = calendars.forTV, events = canRead ? calendar.read(shown) : nil
         change {
+            $0.calendars = isOn ? shown : nil
             if let events {
                 $0.calendar = .connected(updated: .now, events)
             } else {

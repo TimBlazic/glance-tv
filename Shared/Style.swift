@@ -10,6 +10,8 @@ extension Color {
     static let flame = Color(red: 250 / 255, green: 84 / 255, blue: 48 / 255)
     static let night = Color(red: 16 / 255, green: 22 / 255, blue: 74 / 255)
     static let dusk = Color(red: 26 / 255, green: 16 / 255, blue: 48 / 255)
+
+    init(rgb: Int) { self.init(red: Double(rgb >> 16 & 255) / 255, green: Double(rgb >> 8 & 255) / 255, blue: Double(rgb & 255) / 255) }
 }
 
 extension Font {

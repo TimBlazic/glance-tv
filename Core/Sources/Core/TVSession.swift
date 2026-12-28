@@ -37,6 +37,7 @@ public final class TVSession {
     @ObservationIgnored private var link: Link?
     @ObservationIgnored private var failures = 0
     @ObservationIgnored private var refreshTimer: Task<Void, Never>?
+    @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored private(set) var listener: Listener?
 
     /// Without services it listens but does not announce itself.
@@ -95,6 +96,22 @@ public final class TVSession {
             if !Task.isCancelled { self?.finishRefresh("Your Mac did not answer") }
         }
         Task { try? await link.send(ToMac.refresh(part)) }
+    }
+
+    /// Shown at once. The Mac answers with the events that are left.
+    public func setCalendar(_ id: SharedCalendar.ID, isOn: Bool) {
+        guard let link, let index = snapshot?.calendars?.firstIndex(where: { $0.id == id }) else { return }
+        snapshot?.calendars?[index].isOn = isOn
+        send(.calendar(id, isOn: isOn), over: link)
+    }
+
+    /// One after another, so that they arrive in the order they were asked for.
+    private func send(_ message: ToMac, over link: Link) {
+        let before = sending
+        sending = Task {
+            await before?.value
+            try? await link.send(message)
+        }
     }
 
     private func finishRefresh(_ result: String) {

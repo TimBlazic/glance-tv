@@ -53,7 +53,10 @@ import SwiftUI
 
     private static func draw(_ dashboard: Dashboard, to folder: URL) async {
         try? await Task.sleep(for: .seconds(1))
-        let pages: [(String, Dashboard.Page)] = [("sources", .sources), ("limits", .limits), ("stripe", .stripe), ("x", .x), ("code", .code), ("goals", .goals), ("look", .look), ("phone", .phone)]
+        let pages: [(String, Dashboard.Page)] = [("sources", .sources), ("limits", .limits), ("calendars", .calendars), ("stripe", .stripe), ("x", .x), ("code", .code), ("goals", .goals), ("look", .look), ("phone", .phone)]
+        dashboard.calendars = ["iCloud", "someone@example.com", "Work"].enumerated().flatMap { index, account in
+            ["Family", "Home", "Trips"].map { SharedCalendar(id: account + $0, name: $0, account: account, color: 0x465CD6 << index, isOn: $0 != "Trips") }
+        }
         for (name, page) in pages {
             dashboard.page = page
             await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-\(name).png"))

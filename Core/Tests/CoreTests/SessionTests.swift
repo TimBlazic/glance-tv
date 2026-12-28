@@ -129,6 +129,27 @@ import Testing
         #expect(ended == 2 && tv.video == nil)
     }
 
+    @Test func choosesCalendarsOnTheMac() async throws {
+        let key = try #require(PairingKey(bytes: Data(repeating: 1, count: 32)))
+        tvKeys.key = key
+        macKeys.key = key
+        let tv = makeTV(), mac = makeMac(for: tv)
+        var snapshot = Snapshot(made: .now)
+        snapshot.calendars = [SharedCalendar(id: "a", name: "Work", account: "iCloud", color: 1), SharedCalendar(id: "b", name: "Home", account: "iCloud", color: 2)]
+        mac.snapshot = snapshot
+        var asked: [String] = []
+        mac.onCalendar = { asked.append("\($0) \($1)") }
+        tv.start(); mac.start()
+        defer { tv.stop(); mac.stop() }
+        try await wait("list") { tv.snapshot?.calendars?.count == 2 }
+        tv.setCalendar("b", isOn: false)
+        tv.setCalendar("not there", isOn: false)
+        #expect(tv.snapshot?.calendars?.map(\.isOn) == [true, false])
+        tv.setCalendar("b", isOn: true)
+        try await wait("asked") { asked.count == 2 }
+        #expect(asked == ["b false", "b true"])
+    }
+
     @Test func refreshesWhenTheTVAsks() async throws {
         let key = try #require(PairingKey(bytes: Data(repeating: 1, count: 32)))
         tvKeys.key = key

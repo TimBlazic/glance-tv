@@ -37,6 +37,8 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public var earnings: Source<Earnings>
     public var x: Source<XStats>
     public var calendar: Source<[CalendarEvent]>
+    /// The calendars to choose from. Their events are already chosen on the Mac.
+    public var calendars: [SharedCalendar]?
     public var vision: Source<Vision>
     /// The person's own background, chosen on the Mac.
     public var ownBackground: Photo?

@@ -26,9 +26,7 @@ struct SourcesPage: View {
                     if dashboard.isCalendarRefused && !dashboard.choices.usesCalendar {
                         Text("Allow it in System Settings, Privacy").opacity(0.64)
                     }
-                    toggle(dashboard.choices.usesCalendar) {
-                        if dashboard.choices.usesCalendar { dashboard.disconnectCalendar() } else { Task { await dashboard.connectCalendar() } }
-                    }
+                    if dashboard.choices.usesCalendar { open(.calendars, true) } else { toggle(false) { Task { await dashboard.connectCalendar() } } }
                 }
                 row("X", "Followers and posts", isOn: dashboard.hasX, problem: shown.x.problem) { open(.x, dashboard.hasX) }
                 row("Grok Bot", "Agents and usage", isOn: false, problem: nil) { Text("Not available yet").opacity(0.64) }
@@ -131,6 +129,45 @@ struct LimitsPage: View {
             isBusy = true
             await work()
             isBusy = false
+        }
+    }
+}
+
+struct CalendarsPage: View {
+    let dashboard: Dashboard
+
+    var body: some View {
+        Page(title: "CALENDARS", text: "Pick the calendars your TV shows. An event that is in two of them shows up once.") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(dashboard.calendars.byAccount, id: \.account) { account, calendars in
+                        Text(account).opacity(0.64).padding(.top, 14).padding(.bottom, 6)
+                        ForEach(calendars) { calendar in
+                            Toggle(isOn: Binding(get: { calendar.isOn }, set: { dashboard.setCalendar(calendar.id, isOn: $0) })) {
+                                HStack(spacing: 10) {
+                                    Circle().fill(Color(rgb: calendar.color)).frame(width: 10, height: 10)
+                                    Text(calendar.name).font(.text(16, .medium)).lineLimit(1)
+                                    Spacer()
+                                }
+                            }
+                            .toggleStyle(.switch).controlSize(.small)
+                            .frame(height: 36)
+                            .overlay(alignment: .top) { Color.paper.opacity(0.15).frame(height: 1) }
+                        }
+                    }
+                    if dashboard.calendars.isEmpty { Text("macOS has no calendars yet. Add an account in the Calendar app.").opacity(0.64).padding(.top, 20) }
+                }
+                .padding(.trailing, 14)
+            }
+            .padding(.top, 8).padding(.bottom, 16)
+        } footer: {
+            Button("Back") { dashboard.page = .sources }.buttonStyle(Pill())
+            Spacer()
+            Button("Disconnect") {
+                dashboard.disconnectCalendar()
+                dashboard.page = .sources
+            }
+            .buttonStyle(Pill())
         }
     }
 }

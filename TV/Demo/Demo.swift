@@ -115,6 +115,22 @@ enum Demo {
     }
 
     static func named(_ name: String?) -> Snapshot? {
+        var snapshot = state(name)
+        snapshot?.calendars = name == "long" ? (0..<16).map {
+            SharedCalendar(id: "\($0)", name: "\($0 + 1) Everything the whole office needs to know", account: ["iCloud", "Gmail", "A company with a long name", "Other"][$0 / 4], color: 0x465CD6 + $0 * 9_000)
+        } : [
+            SharedCalendar(id: "family", name: "Family", account: "iCloud", color: 0xFF9500), SharedCalendar(id: "home", name: "Home", account: "iCloud", color: 0x34C759),
+            SharedCalendar(id: "work", name: "Work", account: "Gmail", color: 0x4285F4),
+        ]
+        // -calendars off switches them all off.
+        if UserDefaults.standard.string(forKey: "calendars") == "off" {
+            for index in snapshot?.calendars?.indices ?? 0..<0 { snapshot?.calendars?[index].isOn = false }
+            snapshot?.calendar = .connected(updated: .now, [])
+        }
+        return snapshot
+    }
+
+    private static func state(_ name: String?) -> Snapshot? {
         switch name {
         case "broken": broken()
         case "empty": empty()
@@ -216,8 +232,9 @@ struct DemoHome: View {
             // -first <number> starts the row that many days after today, or before it with an m in front. -day opens the details of a day the same way.
             case "days":
                 WeekView(
-                    source: snapshot?.calendar ?? .notConnected, now: .now, first: Self.number("first") ?? 0,
-                    opened: Self.number("day").flatMap { Calendar.current.date(byAdding: .day, value: $0, to: Calendar.current.startOfDay(for: .now)) }
+                    source: snapshot?.calendar ?? .notConnected, calendars: snapshot?.calendars ?? [], now: .now, first: Self.number("first") ?? 0,
+                    opened: Self.number("day").flatMap { Calendar.current.date(byAdding: .day, value: $0, to: Calendar.current.startOfDay(for: .now)) },
+                    showsCalendars: defaults.bool(forKey: "choosing")
                 )
             case let name: HomeView(snapshot: snapshot, path: Self.path(name))
             }
@@ -230,6 +247,11 @@ struct DemoHome: View {
                 isRefreshing = false
                 result = "Updated"
             }
+        })
+        // -away YES is for a Mac that is not there.
+        .environment(\.calendarSwitch, CalendarSwitch(isAway: defaults.bool(forKey: "away")) { id, isOn in
+            guard let index = self.snapshot?.calendars?.firstIndex(where: { $0.id == id }) else { return }
+            self.snapshot?.calendars?[index].isOn = isOn
         })
         .environment(\.pictureURL, Demo.lookup)
     }

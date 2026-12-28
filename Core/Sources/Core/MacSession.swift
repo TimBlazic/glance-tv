@@ -34,6 +34,7 @@ public final class MacSession {
     /// Reads the sources again and returns what went wrong, if anything.
     @ObservationIgnored public var onRefresh: (@MainActor (Refresh) async -> String?)?
 
+    @ObservationIgnored public var onCalendar: (@MainActor (_ id: SharedCalendar.ID, _ isOn: Bool) -> Void)?
     @ObservationIgnored private let keys: any KeyStore
     @ObservationIgnored private let find: @MainActor (_ paired: Bool) -> AsyncStream<[FoundTV]>
     @ObservationIgnored private let contents: @Sendable (Photo) async -> Data?
@@ -158,6 +159,8 @@ public final class MacSession {
                     onOpened?(id)
                 case .stopVideo(let id):
                     if video?.id == id { endVideo() }
+                case .calendar(let id, let isOn):
+                    onCalendar?(id, isOn)
                 case .refresh(let part):
                     // Not awaited here, so that other messages still get through.
                     Task { try? await link.send(ToTV.refreshed(await onRefresh?(part))) }

@@ -4,6 +4,7 @@ import SwiftUI
 extension EnvironmentValues {
     @Entry var goBack: @MainActor @Sendable () -> Void = {}
     @Entry var refresh = Refreshing()
+    @Entry var calendarSwitch = CalendarSwitch()
     /// Set while the Mac is away.
     @Entry var status: String?
 }
@@ -12,6 +13,12 @@ struct Refreshing {
     var isRunning = false
     var result: String?
     var start: @MainActor (Refresh) -> Void = { _ in }
+}
+
+/// Chooses calendars on the Mac.
+struct CalendarSwitch {
+    var isAway = false
+    var set: @MainActor (_ id: SharedCalendar.ID, _ isOn: Bool) -> Void = { _, _ in }
 }
 
 struct RefreshButton: View {
