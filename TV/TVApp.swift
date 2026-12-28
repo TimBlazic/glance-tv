@@ -1,0 +1,47 @@
+import Core
+import SwiftUI
+
+@main
+struct TVApp: App {
+    @State private var session = TVSession(
+        keys: Keychain(service: Bundle.main.bundleIdentifier!),
+        services: Services(name: Bundle.main.serviceName)
+    )
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            Group {
+                #if DEBUG && targetEnvironment(simulator)
+                if ProcessInfo.processInfo.arguments.contains("-demo") { DemoHome() } else { content }
+                #else
+                content
+                #endif
+            }
+            .ignoresSafeArea()
+            .preferredColorScheme(.dark)
+        }
+        .onChange(of: scenePhase, initial: true) {
+            if scenePhase == .active { session.start() } else if scenePhase == .background { session.stop() }
+        }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch session.phase {
+        case .code(let code, let expires):
+            CodeView(code: code.text, expires: expires)
+        case .joining:
+            CodeView(code: nil, expires: nil)
+        case .home:
+            HomeView(snapshot: session.snapshot, status: status, pairAgain: session.isConnected ? nil : { session.pairAgain() })
+                .environment(\.pictureURL, PictureLookup(received: session.picturesReceived, url: { [pictures = session.pictures] in pictures.url(for: $0) }))
+        }
+    }
+
+    private var status: String? {
+        if session.isConnected { return nil }
+        guard let made = session.snapshot?.made else { return "Waiting for your Mac" }
+        let time = Calendar.current.isDateInToday(made) ? made.clock : "\(made.dayName) \(made.clock)"
+        return "Your Mac is away, last update \(time)"
+    }
+}
