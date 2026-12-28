@@ -85,14 +85,14 @@ enum Demo {
                 CalendarEvent(id: "9", title: "Coffee with Ana", start: at(-3, 10), end: at(-3, 11), origin: .apple, calendar: "Home"),
             ]),
             vision: .connected(updated: now, Vision(year: 2027, goals: [
-                .init(picture: Photo(id: "alps"), title: "Triglav", note: "On the top by August", done: 3, total: 8),
+                .init(picture: Photo(id: "alps"), title: "Summit", note: "On the top by August", done: 3, total: 8),
                 .init(picture: Photo(id: "coast"), title: "By the sea", note: "One whole week"),
                 .init(picture: Photo(id: "emerald-lake"), title: "Cold lake", note: "Swim in ten"),
                 .init(picture: Photo(id: "forest-lake"), title: "More outside", note: "Every weekend"),
                 .init(picture: Photo(id: "meadow"), title: "Two weeks off", note: "In May"),
             ])),
             sent: [
-                SentLink(target: .video("demo"), title: "The first people on top of Triglav", detail: "Alpine Stories", picture: Photo(id: "pyrenees"), sender: "Mac", sent: ago(1)),
+                SentLink(target: .video("demo"), title: "The first people on the summit", detail: "Alpine Stories", picture: Photo(id: "pyrenees"), sender: "Mac", sent: ago(1)),
                 SentLink(target: .video("demo2"), title: "Swimming in cold water", detail: "Lake Diary", picture: Photo(id: "emerald-lake"), sender: "Mac", sent: ago(300)),
                 SentLink(target: .video("demo3"), title: "A week in the north", detail: "Slow Travel", picture: Photo(id: "coast"), sender: "Mac", sent: ago(900)),
             ]
