@@ -6,7 +6,7 @@ import SwiftUI
 /// Reads every connected source and keeps the TV up to date.
 @MainActor @Observable
 final class Dashboard {
-    enum Page: String { case sources, limits, calendars, stripe, x, code, goals, look, phone }
+    enum Page: String { case sources, limits, calendars, stripe, x, code, goals, look, phone, home }
 
     struct Choices: Codable {
         var firstName: String?
@@ -16,6 +16,8 @@ final class Dashboard {
         var usesCalendar = false
         /// Optional like the one above. What is not in it is shown, also a calendar that was just added.
         var hiddenCalendars: Set<String>?
+        /// Nil for the standard one.
+        var home: HomeLayout?
         var vision: Vision?
         var background: Photo?
         var sent: [SentLink] = []
@@ -29,6 +31,8 @@ final class Dashboard {
     private(set) var choices: Choices { didSet { save() } }
     private(set) var hasStripe: Bool
     private(set) var hasX: Bool
+    /// Everything that was read. The TV gets it without the parts that are turned off.
+    private(set) var snapshot = Snapshot(made: .now)
     /// With the full names of accounts, which only this Mac shows.
     var calendars: [SharedCalendar] = []
     var xSpending: XSpending?
@@ -75,7 +79,7 @@ final class Dashboard {
         hasX = xAccount != nil
         stripe = stripeKey.map { StripeFeed(key: $0) }
         x = xAccount.map { XFeed(account: $0, file: xFile) }
-        session.snapshot = Snapshot(made: .now)
+        session.snapshot = snapshot
         session.onOpened = { [weak self] id in self?.markOpened(id) }
         session.onRefresh = { [weak self] part in await self?.refresh(part) }
         session.onCalendar = { [weak self] in self?.setCalendar($0, isOn: $1) }
@@ -83,7 +87,6 @@ final class Dashboard {
     }
 
     private var xFile: URL { folder.appending(path: "x.json") }
-    var snapshot: Snapshot { session.snapshot ?? Snapshot(made: .now) }
     var hasClaudeCode: Bool { claude.isAvailable }
 
     func start() {
@@ -128,15 +131,21 @@ final class Dashboard {
         async let x: Void = readX(isAsked: true)
         _ = await (claude, stripe, x)
         readCalendar()
-        return snapshot.earnings.problem ?? snapshot.x.problem ?? snapshot.calendar.problem
+        let shown = snapshot.forHome
+        return shown.earnings.problem ?? shown.x.problem ?? shown.calendar.problem
     }
 
-    private func change(_ edit: (inout Snapshot) -> Void) {
+    func change(_ edit: (inout Snapshot) -> Void) {
         var new = snapshot
         edit(&new)
         guard new != snapshot else { return }
         new.made = .now
-        session.snapshot = new
+        snapshot = new
+        let shown = new.forHome
+        // What only a turned-off part would show is not worth a message.
+        var sent = session.snapshot
+        sent?.made = shown.made
+        if sent != shown { session.snapshot = shown }
     }
 
     private func save() {
@@ -149,6 +158,7 @@ final class Dashboard {
         let name = choices.firstName?.trimmingCharacters(in: .whitespaces) ?? ""
         change {
             $0.firstName = name.isEmpty ? nil : String(name.prefix(20))
+            $0.home = choices.home
             $0.vision = choices.vision.map { .connected(updated: .now, $0) } ?? .notConnected
             $0.ownBackground = choices.background
             $0.sent = choices.sent
@@ -352,6 +362,13 @@ final class Dashboard {
         guard feed === x else { return }
         xSpending = spending
         change { $0.x = stats }
+    }
+
+    // MARK: Home
+
+    var home: HomeLayout {
+        get { choices.home ?? .standard }
+        set { choices.home = newValue == .standard ? nil : newValue }
     }
 
     // MARK: Pictures

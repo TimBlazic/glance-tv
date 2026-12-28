@@ -53,6 +53,7 @@ struct MoreMenu: View {
             Button(dashboard.isRefreshing ? "Refreshing" : "Refresh Now") { Task { await dashboard.refresh(.all) } }.disabled(dashboard.isRefreshing)
             Divider()
             Button("What the TV Shows…") { open(.sources) }
+            Button("Customize Home…") { open(.home) }
             Button("Vision Board…") { open(.goals) }
             Button("Name and Background…") { open(.look) }
             Button("Links from iPhone…") { open(.phone) }

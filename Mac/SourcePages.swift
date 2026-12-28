@@ -35,6 +35,7 @@ struct SourcesPage: View {
         } footer: {
             Text("Your keys stay on this Mac.").opacity(0.64)
             Spacer()
+            if dashboard.session.isPaired { Button("Customize Home") { dashboard.page = .home }.buttonStyle(Pill()) }
             Button(dashboard.session.isPaired ? "Done" : "Continue") {
                 if dashboard.session.isPaired { dismissWindow(id: "setup") } else { dashboard.page = .code }
             }

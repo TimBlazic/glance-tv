@@ -38,6 +38,12 @@ import SwiftUI
                 case "goal":
                     if let data = try? Data(contentsOf: URL(filePath: rest)) { await dashboard.addGoal(data) }
                     if let last = dashboard.goals.indices.last { dashboard.goals[last].title = "Goal \(last + 1)" }
+                // The parts to show, in order. The rest is off.
+                case "home":
+                    let on = rest.split(separator: ",").compactMap { HomePart(rawValue: String($0)) }
+                    dashboard.home = HomeLayout(items: on.map { .init($0) } + HomePart.allCases.filter { !on.contains($0) }.map { .init($0, isOn: false) })
+                case "parts":
+                    print("parts:", dashboard.home.shown.map(\.rawValue), "goals", dashboard.goals.count, "sent", dashboard.session.snapshot?.vision.value?.goals.count ?? 0)
                 case "background": if let data = try? Data(contentsOf: URL(filePath: rest)) { await dashboard.setBackground(data) }
                 case "folder": dashboard.setLinkFolder(URL(filePath: rest)); print("folder:", dashboard.linkFolderProblem ?? "set")
                 case "sent": print("sent:", dashboard.choices.sent.map { "\($0.target.id) from \($0.sender)" })
@@ -65,6 +71,24 @@ import SwiftUI
         dashboard.page = .x
         dashboard.xSpending = XSpending(dollars: 1.98, isUsedUp: true, startsOver: Date(timeIntervalSince1970: 1_801_440_000))
         await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-x-limit.png"))
+        dashboard.page = .home
+        dashboard.change {
+            let start = Calendar.current.dateInterval(of: .month, for: .now)!.start
+            $0.earnings = .connected(updated: .now, Earnings(
+                periods: [.init(kind: .month, start: start, total: [Money(minorUnits: 421_000, currency: "EUR")], before: [], bars: [])],
+                recurring: [Money(minorUnits: 186_000, currency: "EUR")], subscribers: 62, latest: []
+            ))
+            $0.x = .connected(updated: .now, XStats(name: "Demo", handle: "demo", followers: 2_431, month: .init(start: start, views: 104_380, posts: 9, updated: .now)))
+        }
+        await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-home.png"))
+        // The same page with fewer parts in another order, and with none.
+        dashboard.home.move(.agents, to: 2)
+        dashboard.home.set(.earned, isOn: false)
+        dashboard.home.set(.vision, isOn: false)
+        await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-home-chosen.png"))
+        for part in HomePart.allCases { dashboard.home.set(part, isOn: false) }
+        await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-home-none.png"))
+        dashboard.home = .standard
         await picture(SendView(dashboard: dashboard), folder.appending(path: "mac-send.png"))
         print("pages: done")
         fflush(stdout)
