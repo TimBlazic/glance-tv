@@ -41,7 +41,14 @@ public struct PictureStore: Sendable {
         try contents.write(to: folder.appending(path: picture.id), options: .atomic)
     }
 
-    func removeAll(except pictures: [Photo]) {
+    /// Keeps the contents and returns the name they are known by.
+    public func add(_ contents: Data) throws -> Photo {
+        let picture = Photo(contents: contents)
+        try save(contents, as: picture)
+        return picture
+    }
+
+    public func removeAll(except pictures: [Photo]) {
         let kept = Set(pictures.map(\.id))
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? [] where !kept.contains(name) {
             try? FileManager.default.removeItem(at: folder.appending(path: name))

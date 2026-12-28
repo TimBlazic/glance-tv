@@ -1,56 +1,86 @@
 import Core
+import ServiceManagement
 import SwiftUI
 
 @main
 struct MacApp: App {
-    @State private var session: MacSession
+    @State private var dashboard: Dashboard
 
     init() {
-        let session = MacSession(
-            keys: Keychain(service: Bundle.main.bundleIdentifier!),
-            services: Services(name: Bundle.main.serviceName),
-            contents: { _ in nil }
-        )
-        let firstName = NSFullUserName().split(separator: " ").first.map(String.init)
-        session.snapshot = Snapshot(made: .now, firstName: firstName)
-        session.start()
-        _session = State(initialValue: session)
+        #if DEBUG
+        let dashboard = Demo.dashboard ?? .standard
+        #else
+        let dashboard = Dashboard.standard
+        #endif
+        dashboard.start()
+        _dashboard = State(initialValue: dashboard)
     }
 
     var body: some Scene {
         MenuBarExtra {
-            Menu(session: session)
+            SendView(dashboard: dashboard)
         } label: {
-            Image(systemName: session.isConnected ? "tv.fill" : "tv")
+            Image(systemName: dashboard.session.isConnected ? "tv.fill" : "tv")
                 .accessibilityLabel(Bundle.main.appName)
         }
+        .menuBarExtraStyle(.window)
 
         Window(Bundle.main.appName, id: "setup") {
-            SetupView(session: session)
+            SetupView(dashboard: dashboard)
         }
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
-        .defaultLaunchBehavior(session.isPaired ? .suppressed : .presented)
+        .defaultLaunchBehavior(dashboard.session.isPaired ? .suppressed : .presented)
         .restorationBehavior(.disabled)
     }
 }
 
-private struct Menu: View {
-    let session: MacSession
+private extension Dashboard {
+    static var standard: Dashboard {
+        let id = Bundle.main.bundleIdentifier!
+        return Dashboard(folder: URL.applicationSupportDirectory.appending(path: id), keychain: Keychain(service: id))
+    }
+}
+
+struct MoreMenu: View {
+    let dashboard: Dashboard
+    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Text(session.isConnected ? "Connected to your Apple TV" : session.isPaired ? "Your Apple TV is away" : "No Apple TV yet")
-        Divider()
-        if session.isPaired {
-            Button("Forget this Apple TV") { session.forget() }
-        } else {
-            Button("Set Up…") {
-                openWindow(id: "setup")
-                NSApp.activate()
+        Menu {
+            Button("What the TV Shows…") { open(.sources) }
+            Button("Vision Board…") { open(.goals) }
+            Button("Name and Background…") { open(.look) }
+            Divider()
+            if dashboard.session.isPaired {
+                Button("Forget this Apple TV") { dashboard.session.forget() }
+            } else {
+                Button("Pair with an Apple TV…") { open(.code) }
+            }
+            Toggle("Open at Login", isOn: $opensAtLogin)
+            Divider()
+            Button("Quit \(Bundle.main.appName)") { NSApp.terminate(nil) }.keyboardShortcut("q")
+        } label: {
+            Image(systemName: "gearshape.fill").font(.system(size: 17))
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Settings")
+        .onChange(of: opensAtLogin) { _, isOn in
+            do {
+                if isOn { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                opensAtLogin = SMAppService.mainApp.status == .enabled
             }
         }
-        Button("Quit \(Bundle.main.appName)") { NSApp.terminate(nil) }
-            .keyboardShortcut("q")
+    }
+
+    private func open(_ page: Dashboard.Page) {
+        dashboard.page = page
+        openWindow(id: "setup")
+        NSApp.activate()
     }
 }

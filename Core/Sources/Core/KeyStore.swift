@@ -10,29 +10,35 @@ public protocol KeyStore {
 
 public struct KeychainError: Error { public let status: OSStatus }
 
-public struct Keychain: KeyStore {
-    private let query: [CFString: Any]
+/// Everything secret the app keeps, one item per account name.
+public struct Keychain: KeyStore, Sendable {
+    private let service: String
 
-    public init(service: String) {
-        query = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: "pairing"]
+    public init(service: String) { self.service = service }
+
+    private func query(_ account: String) -> [CFString: Any] {
+        [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
     }
 
-    public func load() -> PairingKey? {
+    public func read(_ account: String) -> Data? {
         var result: CFTypeRef?
-        let status = SecItemCopyMatching(query.merging([kSecReturnData: true]) { $1 } as CFDictionary, &result)
-        guard status == errSecSuccess, let bytes = result as? Data else { return nil }
-        return PairingKey(bytes: bytes)
+        let status = SecItemCopyMatching(query(account).merging([kSecReturnData: true]) { $1 } as CFDictionary, &result)
+        return status == errSecSuccess ? result as? Data : nil
     }
 
-    public func save(_ key: PairingKey) throws {
-        remove()
-        let item = query.merging([
-            kSecValueData: key.bytes,
+    public func write(_ secret: Data, _ account: String) throws {
+        remove(account)
+        let item = query(account).merging([
+            kSecValueData: secret,
             kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
         ]) { $1 }
         let status = SecItemAdd(item as CFDictionary, nil)
         guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 
-    public func remove() { SecItemDelete(query as CFDictionary) }
+    public func remove(_ account: String) { SecItemDelete(query(account) as CFDictionary) }
+
+    public func load() -> PairingKey? { read("pairing").flatMap(PairingKey.init(bytes:)) }
+    public func save(_ key: PairingKey) throws { try write(key.bytes, "pairing") }
+    public func remove() { remove("pairing") }
 }

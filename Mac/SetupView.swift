@@ -2,94 +2,40 @@ import Core
 import SwiftUI
 
 struct SetupView: View {
-    let session: MacSession
-    @State private var isOnCode = false
+    @Bindable var dashboard: Dashboard
 
     var body: some View {
         Group {
-            if session.isPaired {
-                ConnectedStep(session: session)
-            } else if isOnCode {
-                CodeStep(session: session) { isOnCode = false }
-            } else {
-                SourcesStep { isOnCode = true }
+            switch dashboard.page {
+            case .sources: SourcesPage(dashboard: dashboard)
+            case .limits: LimitsPage(dashboard: dashboard)
+            case .stripe: StripePage(dashboard: dashboard)
+            case .x: XPage(dashboard: dashboard)
+            case .code: CodePage(dashboard: dashboard)
+            case .goals: GoalsPage(dashboard: dashboard)
+            case .look: LookPage(dashboard: dashboard)
             }
         }
         .frame(width: 744, height: 564)
         .background(Color.panel)
         .foregroundStyle(Color.paper)
         .font(.text(16))
+        .tint(.blue)
         .preferredColorScheme(.dark)
         .ignoresSafeArea()
     }
 }
 
-private struct Step<Content: View, Footer: View>: View {
-    let number: Int
-    let title: String
-    let text: String
-    @ViewBuilder var content: Content
-    @ViewBuilder var footer: Footer
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(Bundle.main.appName)
-                Spacer()
-                Text("\(number) of 3").opacity(0.64)
-            }
-            PixelText(title, size: 66, glows: true).padding(.top, 18)
-            Text(text).font(.text(19)).padding(.top, 19)
-            content
-            Spacer(minLength: 0)
-            HStack { footer }
-        }
-        .padding(EdgeInsets(top: 32, leading: 38, bottom: 29, trailing: 38))
-    }
-}
-
-private struct SourcesStep: View {
-    let next: () -> Void
-
-    private let sources = [
-        ("Claude", "Agents and usage"), ("Stripe", "MRR and earnings"), ("Calendar", "This week"),
-        ("X", "Followers and posts"), ("Grok Bot", "Agents and usage"),
-    ]
-
-    var body: some View {
-        Step(number: 1, title: "CONNECT", text: "What you will be able to see on the TV.") {
-            VStack(spacing: 0) {
-                ForEach(sources, id: \.0) { name, detail in
-                    Divider().overlay(Color.paper.opacity(0.15))
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(name).font(.text(16, .medium))
-                            Text(detail).opacity(0.64)
-                        }
-                        Spacer()
-                        Text("Not available yet").opacity(0.64)
-                    }
-                    .frame(height: 57)
-                }
-            }
-            .padding(.top, 18)
-        } footer: {
-            Text("Your keys stay on this Mac.").opacity(0.64)
-            Spacer()
-            Button("Continue", action: next).buttonStyle(Pill(isMain: true)).keyboardShortcut(.defaultAction)
-        }
-    }
-}
-
-private struct CodeStep: View {
-    let session: MacSession
-    let back: () -> Void
+private struct CodePage: View {
+    let dashboard: Dashboard
     @State private var digits = ""
     @State private var chosen: FoundTV.ID?
     @FocusState private var isTyping: Bool
 
+    private var session: MacSession { dashboard.session }
+
     var body: some View {
-        Step(number: 2, title: "YOUR TV", text: "Type the code you see on the TV.") {
+        Page(number: 2, title: "YOUR TV", text: "Type the code you see on the TV.") {
             HStack(spacing: 12) {
                 ForEach(0..<PairingCode.length, id: \.self) { index in
                     box(index).padding(.leading, index == PairingCode.length / 2 ? 17 : 0)
@@ -118,13 +64,14 @@ private struct CodeStep: View {
             }
             Text(message).opacity(0.64).padding(.top, 24)
         } footer: {
-            Button("Back", action: back).buttonStyle(Pill())
+            Button("Back") { dashboard.page = .sources }.buttonStyle(Pill())
             Spacer()
             Button(session.isPairing ? "Connecting" : "Connect", action: connect)
                 .buttonStyle(Pill(isMain: true))
                 .disabled(digits.count < PairingCode.length || session.isPairing)
                 .keyboardShortcut(.defaultAction)
         }
+        .onChange(of: session.isPaired) { if session.isPaired { dashboard.page = .goals } }
     }
 
     private func box(_ index: Int) -> some View {
@@ -156,31 +103,114 @@ private struct CodeStep: View {
     }
 }
 
-private struct ConnectedStep: View {
-    let session: MacSession
+private struct GoalsPage: View {
+    @Bindable var dashboard: Dashboard
     @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
-        Step(number: 3, title: session.isConnected ? "CONNECTED" : "PAIRED", text: session.isConnected ? "Your Apple TV is connected." : "Waiting for your Apple TV.") {
-            Text("This app stays in the menu bar.").opacity(0.64).padding(.top, 12)
+        Page(number: 3, title: "THIS YEAR", text: "Drop in pictures and write what each one is for.") {
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(156), spacing: 14, alignment: .top), count: 4), alignment: .leading, spacing: 18) {
+                    ForEach($dashboard.goals) { $goal in
+                        GoalCell(goal: $goal, url: dashboard.url(goal.picture)) { dashboard.removeGoal(goal.id) }
+                    }
+                    if dashboard.goals.count < Dashboard.mostGoals {
+                        PictureWell { data in Task { await dashboard.addGoal(data) } } label: {
+                            Text("Add a picture")
+                                .frame(width: 156, height: 114)
+                                .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(Color.paper.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
+                        }
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+            .padding(.top, 24)
         } footer: {
+            if dashboard.goals.isEmpty {
+                Button("Do this later") { dismissWindow(id: "setup") }.buttonStyle(Pill())
+            } else {
+                let year = Calendar.current.component(.year, from: .now)
+                Picker("Year", selection: $dashboard.visionYear) {
+                    ForEach([year, year + 1], id: \.self) { Text(String($0)) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
             Spacer()
-            Button("Done") { dismissWindow(id: "setup") }.buttonStyle(Pill(isMain: true)).keyboardShortcut(.defaultAction)
+            Button(dashboard.session.isConnected ? "Show it on the TV" : "Done") { dismissWindow(id: "setup") }
+                .buttonStyle(Pill(isMain: true))
+                .keyboardShortcut(.defaultAction)
         }
     }
 }
 
-private struct Pill: ButtonStyle {
-    var isMain = false
-    @Environment(\.isEnabled) private var isEnabled
+private struct GoalCell: View {
+    @Binding var goal: Vision.Goal
+    let url: URL?
+    let remove: () -> Void
+    @State private var isCounting = false
+    @State private var isHovered = false
 
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.text(16, .medium))
-            .padding(.horizontal, 24)
-            .frame(height: 50)
-            .background(isMain ? Color.paper : .raised, in: .capsule)
-            .foregroundStyle(isMain ? Color.ink : .paper)
-            .opacity(configuration.isPressed ? 0.8 : isEnabled ? 1 : 0.4)
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Picture(url: url, size: CGSize(width: 156, height: 114))
+                .overlay(alignment: .topTrailing) {
+                    Button("Remove", systemImage: "xmark.circle.fill", action: remove)
+                        .labelStyle(.iconOnly).buttonStyle(.plain).font(.system(size: 18)).padding(6)
+                        .opacity(isHovered ? 1 : 0)
+                }
+                .onHover { isHovered = $0 }
+            TextField("Triglav", text: $goal.title).font(.text(16, .medium)).padding(.top, 6)
+            TextField("On the top by August", text: $goal.note).opacity(0.64)
+            Button(goal.total == 0 ? "Count steps" : "\(goal.done) of \(goal.total)") { isCounting = true }
+                .buttonStyle(.plain)
+                .opacity(goal.total == 0 ? 0.4 : 0.64)
+                .popover(isPresented: $isCounting) {
+                    VStack(alignment: .leading) {
+                        Stepper("Steps: \(goal.total)", value: $goal.total, in: 0...30)
+                        Stepper("Done: \(goal.done)", value: $goal.done, in: 0...max(goal.total, 0))
+                    }
+                    .padding()
+                    .onChange(of: goal.total) { goal.done = min(goal.done, goal.total) }
+                }
+        }
+        .textFieldStyle(.plain)
+        .font(.text(14))
+        .frame(width: 156)
+    }
+}
+
+private struct LookPage: View {
+    @Bindable var dashboard: Dashboard
+    @Environment(\.dismissWindow) private var dismissWindow
+
+    var body: some View {
+        Page(title: "WELCOME", text: "How the TV greets you, and a background of your own.") {
+            HStack(alignment: .top, spacing: 26) {
+                PictureWell { data in Task { await dashboard.setBackground(data) } } label: {
+                    if let url = dashboard.url(dashboard.choices.background) {
+                        Picture(url: url, size: CGSize(width: 384, height: 216), radius: 10)
+                    } else {
+                        Text("Add a picture")
+                            .frame(width: 384, height: 216)
+                            .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(Color.paper.opacity(0.4), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Your first name").opacity(0.64)
+                    Field(label: "First name", text: $dashboard.firstName)
+                    Spacer()
+                    if dashboard.choices.background != nil {
+                        Button("Remove the picture") { dashboard.removeBackground() }.buttonStyle(Pill(height: 34))
+                    }
+                }
+                .frame(height: 216)
+            }
+            .padding(.top, 26)
+        } footer: {
+            Spacer()
+            Button("Done") { dismissWindow(id: "setup") }.buttonStyle(Pill(isMain: true)).keyboardShortcut(.defaultAction)
+        }
     }
 }

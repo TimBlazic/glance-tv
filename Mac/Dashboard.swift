@@ -1,0 +1,328 @@
+import Core
+import EventKit
+import Feeds
+import SwiftUI
+
+/// Reads every connected source and keeps the TV up to date.
+@MainActor @Observable
+final class Dashboard {
+    enum Page: Equatable { case sources, limits, stripe, x, code, goals, look }
+
+    struct Choices: Codable {
+        var firstName: String?
+        var usesClaude = false
+        var usesCalendar = false
+        var vision: Vision?
+        var background: Photo?
+        var sent: [SentLink] = []
+    }
+
+    let session: MacSession
+    var page: Page
+    private(set) var choices: Choices { didSet { save() } }
+    private(set) var hasStripe: Bool
+    private(set) var hasX: Bool
+    private(set) var hasLimits: Bool
+    private(set) var isSending = false
+
+    @ObservationIgnored private let keychain: Keychain
+    @ObservationIgnored private let folder: URL
+    @ObservationIgnored private let pictures: PictureStore
+    @ObservationIgnored private let claude: ClaudeFeed
+    @ObservationIgnored private let limits: ClaudeLimits
+    @ObservationIgnored private let calendar = CalendarFeed()
+    @ObservationIgnored private var stripe: StripeFeed?
+    @ObservationIgnored private var x: XFeed?
+    @ObservationIgnored private var work: [Task<Void, Never>] = []
+
+    init(folder: URL, keychain: Keychain, claude: ClaudeFeed = ClaudeFeed()) {
+        self.folder = folder
+        self.keychain = keychain
+        self.claude = claude
+        limits = ClaudeLimits(folder: folder)
+        let pictures = PictureStore(folder: folder.appending(path: "Pictures"))
+        self.pictures = pictures
+        session = MacSession(
+            keys: keychain, services: Services(name: Bundle.main.serviceName),
+            contents: { picture in pictures.url(for: picture).flatMap { try? Data(contentsOf: $0) } }
+        )
+        page = session.isPaired ? .goals : .sources
+        let saved = try? JSONDecoder().decode(Choices.self, from: Data(contentsOf: folder.appending(path: "choices.json")))
+        choices = saved ?? Choices(firstName: NSFullUserName().split(separator: " ").first.map(String.init))
+        let stripeKey = keychain.read("stripe").flatMap { String(data: $0, encoding: .utf8) }
+        let xKeys = keychain.read("x").flatMap { try? JSONDecoder().decode(XKeys.self, from: $0) }
+        hasStripe = stripeKey != nil
+        hasX = xKeys != nil
+        hasLimits = limits.isConnected
+        stripe = stripeKey.map { StripeFeed(key: $0) }
+        x = xKeys.map { XFeed(keys: $0, file: xFile) }
+        session.snapshot = Snapshot(made: .now)
+        session.onOpened = { [weak self] id in self?.markOpened(id) }
+        publishChoices()
+    }
+
+    private var xFile: URL { folder.appending(path: "x.json") }
+    var snapshot: Snapshot { session.snapshot ?? Snapshot(made: .now) }
+    var hasClaudeCode: Bool { claude.isAvailable }
+
+    func start() {
+        guard work.isEmpty else { return }
+        session.start()
+        func every(_ time: Duration, _ read: @escaping @MainActor (Dashboard) async -> Void) -> Task<Void, Never> {
+            Task { [weak self] in
+                while !Task.isCancelled, let dashboard = self {
+                    await read(dashboard)
+                    try? await Task.sleep(for: time)
+                }
+            }
+        }
+        work = [
+            every(.seconds(10)) { await $0.readClaude() },
+            every(.seconds(60)) { $0.readCalendar() },
+            every(.seconds(600)) { await $0.readStripe() },
+            // The feed itself asks X only once a day.
+            every(.seconds(1_800)) { await $0.readX() },
+            Task { [weak self] in
+                for await _ in NotificationCenter.default.notifications(named: .EKEventStoreChanged).map({ _ in }) { self?.readCalendar() }
+            },
+        ]
+    }
+
+    private func change(_ edit: (inout Snapshot) -> Void) {
+        var new = snapshot
+        edit(&new)
+        guard new != snapshot else { return }
+        new.made = .now
+        session.snapshot = new
+    }
+
+    private func save() {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try? JSONEncoder().encode(choices).write(to: folder.appending(path: "choices.json"), options: .atomic)
+        publishChoices()
+    }
+
+    private func publishChoices() {
+        let name = choices.firstName?.trimmingCharacters(in: .whitespaces) ?? ""
+        change {
+            $0.firstName = name.isEmpty ? nil : String(name.prefix(20))
+            $0.vision = choices.vision.map { .connected(updated: .now, $0) } ?? .notConnected
+            $0.ownBackground = choices.background
+            $0.sent = choices.sent
+        }
+    }
+
+    // MARK: Claude
+
+    func setClaude(_ isOn: Bool) async {
+        choices.usesClaude = isOn
+        await readClaude()
+    }
+
+    func connectLimits() throws {
+        try limits.connect()
+        hasLimits = limits.isConnected
+    }
+
+    func disconnectLimits() throws {
+        try limits.disconnect()
+        hasLimits = limits.isConnected
+    }
+
+    private func readClaude() async {
+        hasLimits = limits.isConnected
+        let reading = choices.usesClaude ? await claude.read() : nil
+        let isOn = choices.usesClaude, meters = hasLimits ? limits.read() : nil, now = Date.now
+        change {
+            if isOn, let reading {
+                // The time alone is not worth a message every ten seconds.
+                if $0.agents.value != reading.agents || now.timeIntervalSince($0.agents.updated ?? .distantPast) > 60 {
+                    $0.agents = .connected(updated: now, reading.agents)
+                }
+            } else {
+                $0.agents = .notConnected
+            }
+            if isOn || hasLimits {
+                let usage = Usage(meters: meters?.meters ?? [], projects: reading?.projects ?? [])
+                let updated = meters?.updated ?? now
+                if $0.usage.value != usage || meters != nil { $0.usage = .connected(updated: updated, usage) }
+            } else {
+                $0.usage = .notConnected
+            }
+        }
+    }
+
+    // MARK: Calendar
+
+    var isCalendarRefused: Bool { calendar.isRefused }
+
+    func connectCalendar() async {
+        choices.usesCalendar = await calendar.ask()
+        readCalendar()
+    }
+
+    func disconnectCalendar() {
+        choices.usesCalendar = false
+        readCalendar()
+    }
+
+    private func readCalendar() {
+        let isOn = choices.usesCalendar, events = isOn && calendar.isAllowed ? calendar.read() : nil
+        change {
+            if let events {
+                $0.calendar = .connected(updated: .now, events)
+            } else {
+                $0.calendar = isOn ? $0.calendar.failed("Calendar access was turned off") : .notConnected
+            }
+        }
+    }
+
+    // MARK: Stripe
+
+    /// Keeps the key only when Stripe accepts it.
+    func connectStripe(_ key: String) async -> String? {
+        let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard StripeFeed.accepts(key) else { return "Use a restricted key. It starts with rk_live_ or rk_test_." }
+        let feed = StripeFeed(key: key)
+        do {
+            let earnings = try await feed.read()
+            try keychain.write(Data(key.utf8), "stripe")
+            stripe = feed
+            hasStripe = true
+            change { $0.earnings = .connected(updated: .now, earnings) }
+            return nil
+        } catch let error as FeedError {
+            return error.message
+        } catch {
+            return "The key could not be saved to your Keychain."
+        }
+    }
+
+    func disconnectStripe() {
+        keychain.remove("stripe")
+        stripe = nil
+        hasStripe = false
+        change { $0.earnings = .notConnected }
+    }
+
+    private func readStripe() async {
+        guard let feed = stripe else { return }
+        let result: Result<Earnings, any Error>
+        do { result = .success(try await feed.read()) } catch { result = .failure(error) }
+        guard feed === stripe else { return }
+        change {
+            switch result {
+            case .success(let earnings): $0.earnings = .connected(updated: .now, earnings)
+            case .failure(let error): $0.earnings = $0.earnings.failed((error as? FeedError)?.message ?? "Stripe sent something unexpected")
+            }
+        }
+    }
+
+    // MARK: X
+
+    func connectX(_ keys: XKeys) async -> String? {
+        guard keys.isComplete else { return "Fill in all four." }
+        do {
+            try keychain.write(JSONEncoder().encode(keys), "x")
+        } catch {
+            return "The keys could not be saved to your Keychain."
+        }
+        XFeed.allowRetry(file: xFile)
+        x = XFeed(keys: keys, file: xFile)
+        hasX = true
+        await readX()
+        return snapshot.x.problem
+    }
+
+    func disconnectX() {
+        keychain.remove("x")
+        x = nil
+        hasX = false
+        change { $0.x = .notConnected }
+    }
+
+    private func readX() async {
+        guard let feed = x else { return }
+        let stats = await feed.read()
+        guard feed === x else { return }
+        change { $0.x = stats }
+    }
+
+    // MARK: Pictures
+
+    var goals: [Vision.Goal] {
+        get { choices.vision?.goals ?? [] }
+        set { choices.vision = newValue.isEmpty ? nil : Vision(year: visionYear, goals: newValue) }
+    }
+
+    var visionYear: Int {
+        get { choices.vision?.year ?? Calendar.current.component(.year, from: .now) }
+        set { choices.vision?.year = newValue }
+    }
+
+    var firstName: String {
+        get { choices.firstName ?? "" }
+        set { choices.firstName = newValue }
+    }
+
+    static let mostGoals = 5
+
+    func addGoal(_ data: Data) async {
+        guard goals.count < Self.mostGoals, let picture = await keep(data) else { return }
+        goals.append(.init(picture: picture))
+    }
+
+    func setBackground(_ data: Data) async {
+        guard let picture = await keep(data) else { return }
+        choices.background = picture
+        tidy()
+    }
+
+    func removeBackground() {
+        choices.background = nil
+        tidy()
+    }
+
+    func removeGoal(_ id: Vision.Goal.ID) {
+        goals.removeAll { $0.id == id }
+        tidy()
+    }
+
+    func url(_ picture: Photo?) -> URL? { picture.flatMap(pictures.url) }
+
+    private func keep(_ data: Data) async -> Photo? {
+        await Task.detached { [pictures] in PictureFile.prepare(data).flatMap { try? pictures.add($0) } }.value
+    }
+
+    private func tidy() { pictures.removeAll(except: snapshot.pictures) }
+
+    // MARK: Links
+
+    /// Returns what to tell the person, or nil when the TV shows it now.
+    func send(_ text: String, plays: Bool) async -> String? {
+        guard let target = SentLink.Target(text) else { return "That is not a link to a YouTube video or to Apple Music." }
+        isSending = true
+        defer { isSending = false }
+        let details = await LinkDetails.find(text, target)
+        let picture = details.picture.flatMap { try? pictures.add($0) }
+        let link = SentLink(target: target, title: details.title, detail: details.detail, picture: picture, sender: "Mac", sent: .now)
+        choices.sent = Array(([link] + choices.sent.filter { $0.target != target }).prefix(12))
+        tidy()
+        guard plays else { return "Kept for later on your Apple TV." }
+        return await play(link)
+    }
+
+    func play(_ link: SentLink) async -> String? {
+        await session.open(link) ? nil : "Open \(Bundle.main.appName) on your Apple TV. The link waits there."
+    }
+
+    func remove(_ link: SentLink) {
+        choices.sent.removeAll { $0.id == link.id }
+        tidy()
+    }
+
+    private func markOpened(_ id: SentLink.ID) {
+        guard let index = choices.sent.firstIndex(where: { $0.id == id }) else { return }
+        choices.sent[index].opened = .now
+    }
+}
