@@ -1,0 +1,163 @@
+import Foundation
+import Network
+import Observation
+
+/// The Apple TV's side: shows a code until a Mac is paired, then takes snapshots from that Mac.
+@MainActor @Observable
+public final class TVSession {
+    public enum Phase: Equatable {
+        case code(PairingCode, expires: Date)
+        case joining
+        case home
+    }
+
+    public private(set) var phase: Phase
+    public private(set) var snapshot: Snapshot?
+    public private(set) var isConnected = false
+    /// Changes when a picture arrives, so that views look for its file again.
+    public private(set) var picturesReceived = 0
+    public let pictures: PictureStore
+
+    static let codeLifetime: TimeInterval = 5 * 60
+
+    @ObservationIgnored private let keys: any KeyStore
+    @ObservationIgnored private let cache: SnapshotCache
+    @ObservationIgnored private let services: Services?
+    @ObservationIgnored private let joinTimeout: Duration
+    @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private var link: Link?
+    @ObservationIgnored private var failures = 0
+    @ObservationIgnored private(set) var listener: Listener?
+
+    /// Without services it listens but does not announce itself.
+    public init(keys: any KeyStore, cache: SnapshotCache = .init(), pictures: PictureStore = .caches, services: Services?, joinTimeout: Duration = .seconds(30)) {
+        self.keys = keys
+        self.cache = cache
+        self.pictures = pictures
+        self.services = services
+        self.joinTimeout = joinTimeout
+        let isPaired = keys.load() != nil
+        phase = isPaired ? .home : .joining
+        snapshot = isPaired ? cache.load() : nil
+    }
+
+    public func start() {
+        guard work == nil else { return }
+        work = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                if let key = keys.load() { await serve(key) } else { await offerCode() }
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+        }
+    }
+
+    public func stop() {
+        work?.cancel()
+        work = nil
+        listener?.close()
+        listener = nil
+        link?.close()
+        link = nil
+        isConnected = false
+    }
+
+    public func pairAgain() {
+        stop()
+        forget()
+        start()
+    }
+
+    private func forget() {
+        keys.remove()
+        cache.clear()
+        pictures.removeAll(except: [])
+        snapshot = nil
+        phase = .joining
+    }
+
+    private func newCode() {
+        phase = .code(.random(), expires: .now + Self.codeLifetime)
+    }
+
+    private func offerCode() async {
+        guard let listener = try? Listener(service: services.map { .init(type: $0.pairing) }) else { return }
+        self.listener = listener
+        newCode()
+        let renewal = Task { [weak self] in
+            while case .code(_, let expires) = self?.phase {
+                try await Task.sleep(for: .seconds(max(0.1, expires.timeIntervalSinceNow)))
+                if case .code(_, let expires) = self?.phase, expires <= .now { self?.newCode() }
+            }
+        }
+        defer {
+            renewal.cancel()
+            listener.close()
+        }
+        for await connection in listener.connections {
+            guard !Task.isCancelled, case .code(let code, _) = phase else { connection.cancel(); return }
+            let link = Link(connection)
+            defer { link.close() }
+            do {
+                try await link.open()
+                let key = try await withTimeout(.seconds(20)) { try await link.pair(as: .tv, code: code) }
+                try keys.save(key)
+                failures = 0
+                phase = .joining
+                return
+            } catch {
+                if Task.isCancelled { return }
+                newCode()
+                failures += 1
+                // Each attempt is one guess in a million. The wait keeps a program from making many.
+                try? await Task.sleep(for: .seconds(min(30, 1 << min(failures - 1, 5))))
+            }
+        }
+    }
+
+    private func serve(_ key: PairingKey) async {
+        guard let listener = try? Listener(key: key, service: services.map { .init(type: $0.paired) }) else { return }
+        self.listener = listener
+        // If the Mac never got the last pairing message, both sides have to start over.
+        let deadline = phase == .joining ? Task { [weak self, joinTimeout] in
+            try await Task.sleep(for: joinTimeout)
+            guard let self, phase == .joining else { return }
+            forget()
+            listener.close()
+        } : nil
+        defer {
+            deadline?.cancel()
+            listener.close()
+        }
+        for await connection in listener.connections {
+            Task { [weak self] in await self?.take(Link(connection)) }
+        }
+    }
+
+    private func take(_ link: Link) async {
+        guard (try? await link.open()) != nil, work != nil else { return link.close() }
+        self.link?.close()
+        self.link = link
+        isConnected = true
+        phase = .home
+        while let message = try? await link.receive(ToTV.self, limit: ToTV.limit) {
+            guard self.link === link else { break }
+            switch message {
+            case .snapshot(let snapshot):
+                self.snapshot = snapshot
+                cache.save(snapshot)
+                pictures.removeAll(except: snapshot.pictures)
+                let missing = pictures.missing(from: snapshot.pictures)
+                if !missing.isEmpty { try? await link.send(ToMac.wants(missing)) }
+            case .picture(let picture, let contents):
+                guard snapshot?.pictures.contains(picture) == true else { continue }
+                if (try? pictures.save(contents, as: picture)) != nil { picturesReceived += 1 }
+            }
+        }
+        link.close()
+        if self.link === link {
+            self.link = nil
+            isConnected = false
+        }
+    }
+}

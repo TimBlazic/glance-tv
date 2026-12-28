@@ -1,0 +1,146 @@
+import Foundation
+import Network
+import Testing
+@testable import Core
+
+@MainActor final class MemoryKeys: KeyStore {
+    var key: PairingKey?
+    init(_ key: PairingKey? = nil) { self.key = key }
+    func load() -> PairingKey? { key }
+    func save(_ key: PairingKey) { self.key = key }
+    func remove() { key = nil }
+}
+
+@MainActor @Suite(.timeLimit(.minutes(1))) final class SessionTests {
+    private let defaults: UserDefaults
+    private let suite = "tests-\(UUID().uuidString)"
+    private let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+    private let tvKeys = MemoryKeys(), macKeys = MemoryKeys()
+    private let picture = Data("picture".utf8)
+
+    init() { defaults = UserDefaults(suiteName: suite)! }
+
+    deinit {
+        UserDefaults.standard.removePersistentDomain(forName: suite)
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func makeTV(joinTimeout: Duration = .seconds(30)) -> TVSession {
+        TVSession(keys: tvKeys, cache: SnapshotCache(defaults: defaults), pictures: PictureStore(folder: folder), services: nil, joinTimeout: joinTimeout)
+    }
+
+    private func makeMac(for tv: TVSession) -> MacSession {
+        let picture = picture
+        return MacSession(keys: macKeys, find: { paired in
+            AsyncStream { found in
+                let task = Task { @MainActor in
+                    while !Task.isCancelled {
+                        let isRight = paired == (tv.phase == .home || tv.phase == .joining)
+                        found.yield(isRight ? tv.listener?.port.map { [FoundTV(name: "TV", endpoint: .hostPort(host: "127.0.0.1", port: $0))] } ?? [] : [])
+                        try? await Task.sleep(for: .milliseconds(20))
+                    }
+                }
+                found.onTermination = { _ in task.cancel() }
+            }
+        }, contents: { $0 == Photo(contents: picture) ? picture : nil })
+    }
+
+    private func wait(_ what: Comment, until condition: () -> Bool) async throws {
+        for _ in 0..<1000 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(condition(), what)
+    }
+
+    private func code(on tv: TVSession) -> PairingCode? {
+        if case .code(let code, _) = tv.phase { code } else { nil }
+    }
+
+    @Test func pairsAndShowsSnapshotAndPicture() async throws {
+        let tv = makeTV(), mac = makeMac(for: tv)
+        let snapshot = Snapshot(made: .now, vision: .connected(updated: .now, [Photo(contents: picture)]))
+        mac.snapshot = snapshot
+        tv.start(); mac.start()
+        defer { tv.stop(); mac.stop() }
+        try await wait("Mac sees the TV") { !mac.waitingTVs.isEmpty && code(on: tv) != nil }
+        await mac.pair(code: try #require(code(on: tv)))
+        #expect(mac.problem == nil)
+        try await wait("snapshot arrives") { tv.snapshot == snapshot && tv.phase == .home }
+        #expect(tvKeys.key == macKeys.key)
+        try await wait("picture arrives") { tv.pictures.url(for: Photo(contents: picture)) != nil }
+
+        mac.snapshot = Snapshot(made: .now, firstName: "Ana")
+        try await wait("change arrives") { tv.snapshot?.firstName == "Ana" }
+
+        mac.stop()
+        try await wait("TV notices") { !tv.isConnected }
+        #expect(tv.snapshot?.firstName == "Ana")
+        #expect(makeTV().snapshot?.firstName == "Ana")
+    }
+
+    @Test func wrongCodeIsRefusedAndReplaced() async throws {
+        let tv = makeTV(), mac = makeMac(for: tv)
+        tv.start(); mac.start()
+        defer { tv.stop(); mac.stop() }
+        try await wait("Mac sees the TV") { !mac.waitingTVs.isEmpty && code(on: tv) != nil }
+        let shown = try #require(code(on: tv))
+        let wrong = PairingCode(shown.text == "000000" ? "111111" : "000000")!
+        await mac.pair(code: wrong)
+        #expect(mac.problem == .wrongCode)
+        #expect(tvKeys.key == nil && macKeys.key == nil)
+        try await wait("new code") { code(on: tv) != shown }
+        await mac.pair(code: wrong)
+        #expect(mac.problem == .usedCode)
+        try await wait("Mac still sees the TV") { !mac.waitingTVs.isEmpty }
+        await mac.pair(code: try #require(code(on: tv)))
+        #expect(mac.problem == nil && mac.isPaired)
+    }
+
+    @Test func startsOverWhenTheMacNeverComesBack() async throws {
+        let tv = makeTV(joinTimeout: .milliseconds(200)), mac = makeMac(for: tv)
+        tv.start(); mac.start()
+        defer { tv.stop() }
+        try await wait("Mac sees the TV") { !mac.waitingTVs.isEmpty && code(on: tv) != nil }
+        mac.stop()
+        await mac.pair(code: try #require(code(on: tv)))
+        #expect(tvKeys.key != nil)
+        try await wait("code again") { code(on: tv) != nil && tvKeys.key == nil }
+    }
+
+    @Test func strangersAreRefused() async throws {
+        let key = try #require(PairingKey(bytes: Data(repeating: 1, count: 32)))
+        let other = try #require(PairingKey(bytes: Data(repeating: 2, count: 32)))
+        tvKeys.key = key
+        let tv = makeTV()
+        tv.start()
+        defer { tv.stop() }
+        try await wait("listening") { tv.listener?.port != nil }
+        let endpoint = NWEndpoint.hostPort(host: "127.0.0.1", port: try #require(tv.listener?.port))
+
+        await #expect(throws: (any Error).self) { try await Link(to: endpoint, key: other).open(timeout: .seconds(3)) }
+
+        let plain = Link(to: endpoint)
+        try? await plain.open(timeout: .seconds(3))
+        try? await plain.send(ToTV.snapshot(Snapshot(made: .now, firstName: "Stranger")))
+        await #expect(throws: (any Error).self) { try await withTimeout(.seconds(3)) { try await plain.receive(ToMac.self, limit: 1_000) } }
+        #expect(tv.snapshot == nil && !tv.isConnected)
+
+        let right = Link(to: endpoint, key: key)
+        try await right.open()
+        try await right.send(ToTV.snapshot(Snapshot(made: .now, firstName: "Ana")))
+        try await wait("the paired one gets in") { tv.snapshot?.firstName == "Ana" }
+        right.close()
+    }
+
+    @Test func oversizedMessageIsRefused() async throws {
+        let listener = try Listener(service: nil)
+        defer { listener.close() }
+        try await wait("listening") { listener.port != nil }
+        let sender = Link(to: .hostPort(host: "127.0.0.1", port: try #require(listener.port)))
+        async let opened: Void = sender.open()
+        var connections = listener.connections.makeAsyncIterator()
+        let receiver = Link(try #require(await connections.next()))
+        try await receiver.open()
+        try await opened
+        try await sender.send(String(repeating: "a", count: 2_000))
+        await #expect(throws: LinkError.tooLarge) { try await receiver.receive(String.self, limit: 1_000) }
+    }
+}
