@@ -54,7 +54,7 @@ struct HorizonView: View {
     private var agents: some View {
         VStack(alignment: .leading, spacing: 26) {
             HStack {
-                Text(snapshot.agents.value?.questions.isEmpty == true ? "No agent needs you" : "Agents need you")
+                Text(snapshot.agents.value.map { $0.questions.isEmpty ? "No agent needs you" : "Agents need you" } ?? "Agents")
                 Spacer()
                 if let working = snapshot.agents.value?.working, working > 0 { Text("\(working) more working").opacity(0.64) }
             }
@@ -96,7 +96,7 @@ struct HorizonView: View {
                     ForEach(meters.prefix(3)) { meter in
                         VStack(alignment: .leading, spacing: 4) {
                             UsageSquares(percent: meter.percent, size: 9, pitch: 12).padding(.bottom, 8)
-                            Text("\(meter.percent)%").fontWeight(.medium)
+                            Text("\(meter.percent)%").font(.text(27, .medium))
                             Text(meter.name).lineLimit(1).minimumScaleFactor(0.8).opacity(0.64)
                         }
                         .frame(width: 117, alignment: .leading)

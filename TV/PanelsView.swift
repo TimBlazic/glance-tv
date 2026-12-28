@@ -7,13 +7,14 @@ struct PanelsView: View {
     let now: Date
     var pairAgain: (() -> Void)?
     @State private var asksToPair = false
+    @FocusState private var isOnAgents: Bool
     @Environment(\.pictureURL) private var pictureURL
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             HStack(spacing: 20) {
                 hero
-                agents
+                agents.focused($isOnAgents)
             }
             HStack(spacing: 20) {
                 HStack(spacing: 0) { earned; followers }
@@ -22,6 +23,7 @@ struct PanelsView: View {
         }
         .padding(EdgeInsets(top: 60, leading: 80, bottom: 60, trailing: 80))
         .screen()
+        .defaultFocus($isOnAgents, true, priority: .userInitiated)
         .confirmationDialog("Pair with a Mac again?", isPresented: $asksToPair) {
             Button("Show a new code", role: .destructive) { pairAgain?() }
         } message: {
@@ -126,7 +128,7 @@ struct PanelsView: View {
                         HStack(spacing: 20) {
                             UsageSquares(percent: meter.percent, size: 5, pitch: 7)
                             VStack(alignment: .leading, spacing: 0) {
-                                Text("\(meter.percent)%").fontWeight(.medium)
+                                Text("\(meter.percent)%").font(.text(27, .medium))
                                 Text(meter.name).lineLimit(1).opacity(0.64)
                             }
                         }

@@ -63,7 +63,7 @@ private struct SourcesStep: View {
                     Divider().overlay(Color.paper.opacity(0.15))
                     HStack {
                         VStack(alignment: .leading) {
-                            Text(name).fontWeight(.medium)
+                            Text(name).font(.text(16, .medium))
                             Text(detail).opacity(0.64)
                         }
                         Spacer()
@@ -176,7 +176,7 @@ private struct Pill: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .fontWeight(.medium)
+            .font(.text(16, .medium))
             .padding(.horizontal, 24)
             .frame(height: 50)
             .background(isMain ? Color.paper : .raised, in: .capsule)

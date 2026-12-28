@@ -11,8 +11,10 @@ extension Color {
 }
 
 extension Font {
-    static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        .custom("Red Hat Display", fixedSize: size).weight(weight)
+    enum TextWeight: String { case regular = "RedHatDisplay-Regular", medium = "RedHatDisplay-Regular_Medium" }
+
+    static func text(_ size: CGFloat, _ weight: TextWeight = .regular) -> Font {
+        .custom(weight.rawValue, fixedSize: size)
     }
 }
 
@@ -41,7 +43,8 @@ struct PixelText: View {
         }
         .padding(.vertical, size * (lineHeight - 1) / 2)
         .shadow(color: .paper.opacity(glows ? 0.45 : 0), radius: 14)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(lines.joined(separator: " "))
     }
 }
 

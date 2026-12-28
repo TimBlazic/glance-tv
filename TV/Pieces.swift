@@ -59,7 +59,7 @@ struct VisionBoard: View {
                 NotConnected(source: source, empty: "No pictures yet")
             }
             .frame(width: size.width * 2 + gap, height: size.height * 2 + gap)
-            .background(Color.panel)
+            .background(Color.panel, in: .rect(cornerRadius: radius))
         } else {
             VStack(spacing: gap) {
                 ForEach([0, 2], id: \.self) { row in
