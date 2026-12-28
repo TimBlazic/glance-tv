@@ -37,7 +37,7 @@ struct PixelText: View {
         VStack(alignment: .leading, spacing: size * (lineHeight - 1)) {
             ForEach(lines, id: \.self) { line in
                 Text(line)
-                    .font(.custom("ObzorjePixel-Regular", fixedSize: size))
+                    .font(.custom("GlancePixel-Regular", fixedSize: size))
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
                     .frame(height: size)

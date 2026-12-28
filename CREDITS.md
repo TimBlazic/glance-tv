@@ -1,4 +1,10 @@
-# Photos
+# Credits
+
+## Fonts
+
+Glance Pixel (`Shared/Pixel.ttf`) was drawn for this app and is under the MIT licence of the project. Red Hat Display is under the SIL Open Font License, in `Shared/RedHatDisplay/OFL.txt`.
+
+## Photos
 
 The photos in `TV/Pictures` were cropped and recoloured for this app. They are not covered by the MIT licence of the code.
 
