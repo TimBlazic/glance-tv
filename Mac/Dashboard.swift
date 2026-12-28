@@ -194,7 +194,7 @@ final class Dashboard {
     /// Keeps the key only when Stripe accepts it.
     func connectStripe(_ key: String) async -> String? {
         let key = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard StripeFeed.accepts(key) else { return "Use a restricted key. It starts with rk_live_ or rk_test_." }
+        guard StripeFeed.accepts(key) else { return "This is not a restricted key. It has to start with rk_live_ or rk_test_." }
         let feed = StripeFeed(key: key)
         do {
             let earnings = try await feed.read()
@@ -204,10 +204,14 @@ final class Dashboard {
             change { $0.earnings = .connected(updated: .now, earnings) }
             return nil
         } catch let error as FeedError {
-            return error.message
+            return Self.explain(error)
         } catch {
             return "The key could not be saved to your Keychain."
         }
+    }
+
+    private static func explain(_ error: FeedError) -> String {
+        error == .offline ? "No internet connection. Try again when you are online." : error.message + "."
     }
 
     func disconnectStripe() {
@@ -245,7 +249,7 @@ final class Dashboard {
             change { $0.x = stats }
             return nil
         } catch let error as FeedError {
-            return error == .offline ? "No internet connection. Try again when you are online." : error.message + "."
+            return Self.explain(error)
         } catch {
             return "The token could not be saved to your Keychain."
         }

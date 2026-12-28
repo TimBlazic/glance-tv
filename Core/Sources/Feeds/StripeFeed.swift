@@ -128,10 +128,15 @@ public actor StripeFeed {
         }
     }
 
+    /// What Stripe calls them on the page where the key is made.
+    private static let permissions = [
+        "balance_transactions": "Balance transaction sources", "subscriptions": "Subscriptions", "subscription_items": "Subscriptions", "coupons": "Coupons",
+    ]
+
     private static func problem(_ status: Int, _ path: String) -> FeedError {
         switch status {
         case 401: .refused("Stripe does not accept this key")
-        case 403: .refused("The Stripe key may not read \(path.replacing("_", with: " "))")
+        case 403: .refused("Set \(permissions[path] ?? path) to Read for this key")
         case 429: .refused("Stripe asked to slow down")
         default: .refused("Stripe answered with an error (\(status))")
         }

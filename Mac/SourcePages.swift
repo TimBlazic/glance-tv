@@ -133,13 +133,14 @@ struct StripePage: View {
 
     var body: some View {
         Page(title: "STRIPE", text: "Paste a restricted key that can only read.") {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("In Stripe, create a restricted key and set these three to Read: Balance transaction sources, Subscriptions and Coupons. Leave everything else on None.")
-                Link("Open API keys in Stripe", destination: URL(string: "https://dashboard.stripe.com/apikeys")!).underline()
+            VStack(alignment: .leading, spacing: 9) {
+                Step(1) { Text("Open \(Text("[API keys in Stripe](https://dashboard.stripe.com/apikeys)").underline()), click **Create secret key** and choose custom permissions.") }
+                Step(2) { Text("Set **Balance transaction sources**, **Subscriptions** and **Coupons** to Read. Leave everything else on None.") }
+                Step(3) { Text("Click **Create key** and copy it. Stripe shows it once.") }
                 Field(label: "rk_live_…", text: $key, isSecret: true).padding(.top, 8)
                 if let problem { Text(problem).foregroundStyle(Color.peach) }
             }
-            .padding(.top, 24)
+            .padding(.top, 18)
         } footer: {
             ConnectFooter(dashboard: dashboard, isConnected: dashboard.hasStripe, isBusy: isBusy) {
                 dashboard.disconnectStripe()

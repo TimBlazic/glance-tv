@@ -102,6 +102,16 @@ import Testing
         await #expect(throws: FeedError.refused("Stripe does not accept this key")) { try await StripeFeed(key: "rk_test_x", fetch: server.fetch).read() }
     }
 
+    @Test func namesThePermissionThatIsMissing() async {
+        let empty: FakeServer.Answer = { _ in (200, ["data": [Any](), "has_more": false]) }
+        for (path, name) in [("balance_transactions", "Balance transaction sources"), ("subscriptions", "Subscriptions"), ("coupons", "Coupons")] {
+            var answers = ["/v1/balance_transactions": empty, "/v1/subscriptions": empty, "/v1/coupons": empty]
+            answers["/v1/\(path)"] = { _ in (403, [String: Any]()) }
+            let server = FakeServer(answers)
+            await #expect(throws: FeedError.refused("Set \(name) to Read for this key")) { try await StripeFeed(key: "rk_test_x", fetch: server.fetch).read() }
+        }
+    }
+
     @Test func onlyRestrictedKeysAreAccepted() {
         #expect(StripeFeed.accepts("rk_live_abc123"))
         for key in ["sk_live_abc123", "pk_live_abc123", "rk_live_", "rk_live_a b", ""] { #expect(!StripeFeed.accepts(key), "\(key)") }
