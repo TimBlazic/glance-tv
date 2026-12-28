@@ -35,11 +35,11 @@ final class Dashboard {
     @ObservationIgnored private var x: XFeed?
     @ObservationIgnored private var work: [Task<Void, Never>] = []
 
-    init(folder: URL, keychain: Keychain, claude: ClaudeFeed = ClaudeFeed()) {
+    init(folder: URL, keychain: Keychain, claude: ClaudeFeed = ClaudeFeed(), limits: ClaudeLimits? = nil) {
         self.folder = folder
         self.keychain = keychain
         self.claude = claude
-        limits = ClaudeLimits(folder: folder)
+        self.limits = limits ?? ClaudeLimits(folder: folder)
         let pictures = PictureStore(folder: folder.appending(path: "Pictures"))
         self.pictures = pictures
         session = MacSession(
@@ -53,7 +53,7 @@ final class Dashboard {
         let xKeys = keychain.read("x").flatMap { try? JSONDecoder().decode(XKeys.self, from: $0) }
         hasStripe = stripeKey != nil
         hasX = xKeys != nil
-        hasLimits = limits.isConnected
+        hasLimits = self.limits.isConnected
         stripe = stripeKey.map { StripeFeed(key: $0) }
         x = xKeys.map { XFeed(keys: $0, file: xFile) }
         session.snapshot = Snapshot(made: .now)
@@ -144,8 +144,12 @@ final class Dashboard {
             }
             if isOn || hasLimits {
                 let usage = Usage(meters: meters?.meters ?? [], projects: reading?.projects ?? [])
-                let updated = meters?.updated ?? now
-                if $0.usage.value != usage || meters != nil { $0.usage = .connected(updated: updated, usage) }
+                // Limits are as old as the last answer from Claude Code. Without them only the shares count, and those are fresh.
+                if let updated = meters?.updated {
+                    $0.usage = .connected(updated: updated, usage)
+                } else if $0.usage.value != usage || now.timeIntervalSince($0.usage.updated ?? .distantPast) > 60 {
+                    $0.usage = .connected(updated: now, usage)
+                }
             } else {
                 $0.usage = .notConnected
             }

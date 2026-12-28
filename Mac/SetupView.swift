@@ -71,7 +71,7 @@ private struct CodePage: View {
                 .disabled(digits.count < PairingCode.length || session.isPairing)
                 .keyboardShortcut(.defaultAction)
         }
-        .onChange(of: session.isPaired) { if session.isPaired { dashboard.page = .goals } }
+        .onChange(of: session.isConnected) { if session.isConnected { dashboard.page = .goals } }
     }
 
     private func box(_ index: Int) -> some View {
@@ -98,7 +98,7 @@ private struct CodePage: View {
         guard let code = PairingCode(digits) else { return }
         Task {
             await session.pair(with: session.waitingTVs.first { $0.id == chosen }, code: code)
-            if !session.isPaired { digits = "" }
+            digits = ""
         }
     }
 }
@@ -140,6 +140,7 @@ private struct GoalsPage: View {
             Spacer()
             Button(dashboard.session.isConnected ? "Show it on the TV" : "Done") { dismissWindow(id: "setup") }
                 .buttonStyle(Pill(isMain: true))
+                .disabled(dashboard.goals.isEmpty)
                 .keyboardShortcut(.defaultAction)
         }
     }

@@ -13,8 +13,10 @@ import SwiftUI
         let folder = URL(filePath: path)
         let dashboard = Dashboard(
             folder: folder, keychain: Keychain(service: Bundle.main.bundleIdentifier! + ".demo"),
-            claude: ClaudeFeed(folder: folder.appending(path: "claude"))
+            claude: ClaudeFeed(folder: folder.appending(path: "claude")),
+            limits: ClaudeLimits(settings: folder.appending(path: "claude-settings.json"), folder: folder)
         )
+        dashboard.firstName = "Demo"
         if let pages = defaults.string(forKey: "pages") { Task { await draw(dashboard, to: URL(filePath: pages)) } }
         if let commands = defaults.string(forKey: "commands") { Task { await follow(URL(filePath: commands), dashboard) } }
         return dashboard
@@ -33,6 +35,7 @@ import SwiftUI
                     print("pair:", dashboard.session.isPaired, dashboard.session.problem.map { "\($0)" } ?? "no problem")
                 case "forget": dashboard.session.forget()
                 case "claude": await dashboard.setClaude(rest == "on")
+                case "limits": do { try dashboard.connectLimits() } catch { print("limits:", error) }
                 case "goal":
                     if let data = try? Data(contentsOf: URL(filePath: rest)) { await dashboard.addGoal(data) }
                     if let last = dashboard.goals.indices.last { dashboard.goals[last].title = "Goal \(last + 1)" }

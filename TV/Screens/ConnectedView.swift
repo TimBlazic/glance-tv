@@ -18,6 +18,6 @@ struct ConnectedView: View {
             Button("Open the dashboard", action: open).buttonStyle(PillButtonStyle.large()).focused($isFocused).placed(x: 80, y: 916)
         }
         .screen()
-        .defaultFocus($isFocused, true)
+        .task { isFocused = true }
     }
 }

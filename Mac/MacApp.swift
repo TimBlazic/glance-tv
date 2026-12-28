@@ -53,11 +53,9 @@ struct MoreMenu: View {
             Button("Vision Board…") { open(.goals) }
             Button("Name and Background…") { open(.look) }
             Divider()
-            if dashboard.session.isPaired {
-                Button("Forget this Apple TV") { dashboard.session.forget() }
-            } else {
-                Button("Pair with an Apple TV…") { open(.code) }
-            }
+            if dashboard.session.isPaired { Button("Forget this Apple TV") { dashboard.session.forget() } }
+            // The TV may have started over without this Mac knowing.
+            if !dashboard.session.isConnected { Button("Pair with an Apple TV…") { open(.code) } }
             Toggle("Open at Login", isOn: $opensAtLogin)
             Divider()
             Button("Quit \(Bundle.main.appName)") { NSApp.terminate(nil) }.keyboardShortcut("q")

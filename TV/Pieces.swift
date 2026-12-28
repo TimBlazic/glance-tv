@@ -51,17 +51,26 @@ struct VisionBoard: View {
             .background(Color.panel, in: .rect(cornerRadius: radius))
         } else {
             VStack(spacing: gap) {
-                ForEach([0, 2], id: \.self) { row in
+                ForEach(rows(pictures.count), id: \.self) { row in
                     HStack(spacing: gap) {
-                        ForEach([row, row + 1], id: \.self) { index in
+                        ForEach(row, id: \.self) { index in
                             Color.raised
-                                .overlay { if index < pictures.count { Image(file: pictureURL.url(pictures[index]), side: 480)?.resizable().scaledToFill() } }
-                                .frame(width: size.width, height: size.height)
+                                .overlay { Image(file: pictureURL.url(pictures[index]), side: 480)?.resizable().scaledToFill() }
                                 .clipShape(.rect(cornerRadius: radius))
                         }
                     }
                 }
             }
+            .frame(width: size.width * 2 + gap, height: size.height * 2 + gap)
+        }
+    }
+
+    private func rows(_ count: Int) -> [[Int]] {
+        switch count {
+        case 1: [[0]]
+        case 2: [[0], [1]]
+        case 3: [[0, 1], [2]]
+        default: [[0, 1], [2, 3]]
         }
     }
 }

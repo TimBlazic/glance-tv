@@ -21,6 +21,7 @@ struct TVApp: App {
             }
             .ignoresSafeArea()
             .preferredColorScheme(.dark)
+            .onChange(of: session.snapshot?.ownBackground) { _, new in if new != nil { background = .own } }
         }
         .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active { session.start() } else if scenePhase == .background { session.stop() }
@@ -42,7 +43,6 @@ struct TVApp: App {
             )
             .environment(\.status, status)
             .environment(\.pictureURL, PictureLookup(received: session.picturesReceived, url: { [pictures = session.pictures] in pictures.url(for: $0) }))
-            .onChange(of: session.snapshot?.ownBackground) { _, new in if new != nil { background = .own } }
         }
     }
 

@@ -51,7 +51,7 @@ struct VideoView: View {
                 .init(color: .ink.opacity(0), location: 0.4), .init(color: .ink.opacity(0.9), location: 0.9),
             ], startPoint: .top, endPoint: .bottom)
             LinearGradient(stops: [
-                .init(color: .ink.opacity(0.25), location: 0), .init(color: .ink.opacity(0.2), location: 0.45), .init(color: .ink.opacity(later.isEmpty ? 0.2 : 0.9), location: 0.72),
+                .init(color: .ink.opacity(0.85), location: 0), .init(color: .ink.opacity(0.7), location: 0.3), .init(color: .ink.opacity(0.15), location: 0.6), .init(color: .ink.opacity(later.isEmpty ? 0.2 : 0.9), location: 0.72),
             ], startPoint: .leading, endPoint: .trailing)
             Clock(now: now)
             VStack(alignment: .leading, spacing: 0) {
