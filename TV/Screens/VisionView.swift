@@ -7,6 +7,8 @@ struct VisionView: View {
     @State private var chosen: Vision.Goal.ID?
     @FocusState private var focused: Vision.Goal.ID?
     @Environment(\.pictureURL) private var pictureURL
+    /// The large card takes focus only below the Home button, so that up leads to it.
+    private static let homeSpace: CGFloat = 110
 
     var body: some View {
         let goals = Array((source.value?.goals ?? []).prefix(5))
@@ -14,7 +16,7 @@ struct VisionView: View {
         let others = goals.filter { $0.id != large?.id }
         ZStack(alignment: .topLeading) {
             if let large {
-                card(large, CGSize(width: 800, height: 960), isLarge: true).placed(x: 80, y: 60)
+                card(large, CGSize(width: 800, height: 960), isLarge: true).placed(x: 80, y: 60 + Self.homeSpace)
                 ForEach(Array(others.enumerated()), id: \.element.id) { index, goal in
                     if index == 0 {
                         card(goal, CGSize(width: 560, height: 473)).placed(x: 894, y: 60)
@@ -29,7 +31,9 @@ struct VisionView: View {
                 ).placed(x: 80, y: 190)
             }
             year(source.value?.year ?? Calendar.current.component(.year, from: now), goals.count).placed(x: 1468, y: 60)
-            BackButton().background(Color.ink.opacity(0.5), in: .capsule).placed(x: 110, y: 90)
+            BackButton().background(Color.ink.opacity(0.5), in: .capsule)
+                .placed(x: large == nil ? 80 : 110, y: large == nil ? 78 : 90)
+                .zIndex(2)
         }
         .screen()
         .defaultFocus($focused, goals.first?.id, priority: .userInitiated)
@@ -70,7 +74,7 @@ struct VisionView: View {
             }
             .frame(width: size.width, height: size.height)
         }
-        .buttonStyle(CardButtonStyle(scale: 1))
+        .buttonStyle(CardButtonStyle(scale: 1, reachAbove: isLarge ? Self.homeSpace : 0))
         .focused($focused, equals: goal.id)
         .zIndex(focused == goal.id ? 1 : 0)
     }

@@ -30,12 +30,15 @@ private struct FocusRing: ViewModifier {
 struct CardButtonStyle: ButtonStyle {
     var corners = RectangleCornerRadii.all(16)
     var scale: CGFloat = 1.02
+    /// How far the card is drawn above the area that takes focus.
+    var reachAbove: CGFloat = 0
     @Environment(\.isFocused) private var isFocused
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .modifier(FocusRing(isFocused: isFocused, corners: corners, scale: scale))
             .opacity(configuration.isPressed ? 0.85 : 1)
+            .padding(.top, -reachAbove)
     }
 }
 
