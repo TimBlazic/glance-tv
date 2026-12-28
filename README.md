@@ -58,9 +58,9 @@ Pictures you add on the Mac, each with a title, a note and progress if you like.
 
 ### Backgrounds
 
-Pick one of ten photos on the TV, or send a photo of your own from the Mac.
+Pick one of six backgrounds on the TV, or send a photo of your own from the Mac.
 
-![Ten backgrounds to choose from](docs/tv-backgrounds.jpg)
+![Six backgrounds to choose from](docs/tv-backgrounds.jpg)
 
 ### Send to the TV
 
@@ -173,6 +173,6 @@ There is no server and no analytics.
 
 ## Licence and credits
 
-The code is under the MIT licence. The font Red Hat Display is under the SIL Open Font License, in `Shared/RedHatDisplay/OFL.txt`. The background photos are CC0 or in the public domain. `CREDITS.md` lists each one with its author.
+The code is under the MIT licence. The font Red Hat Display is under the SIL Open Font License, in `Shared/RedHatDisplay/OFL.txt`. The backgrounds were made for Glance from pictures of works in The Metropolitan Museum of Art, which are CC0. `CREDITS.md` lists each work.
 
 Glance is not affiliated with Apple, Anthropic, Stripe, X or YouTube.
