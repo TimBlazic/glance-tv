@@ -16,12 +16,14 @@ struct VisionView: View {
         let others = goals.filter { $0.id != large?.id }
         ZStack(alignment: .topLeading) {
             if let large {
-                card(large, CGSize(width: 800, height: 960), isLarge: true).placed(x: 80, y: 60 + Self.homeSpace)
+                // Fewer pictures grow, so that no place on the board stays empty.
+                card(large, CGSize(width: others.isEmpty ? 1_374 : 800, height: 960), isLarge: true).placed(x: 80, y: 60 + Self.homeSpace)
                 ForEach(Array(others.enumerated()), id: \.element.id) { index, goal in
                     if index == 0 {
-                        card(goal, CGSize(width: 560, height: 473)).placed(x: 894, y: 60)
+                        card(goal, CGSize(width: 560, height: others.count == 1 ? 960 : 473)).placed(x: 894, y: 60)
                     } else {
-                        card(goal, CGSize(width: 306, height: 473)).placed(x: 894 + CGFloat(index - 1) * 320, y: 547)
+                        let width = (946 - 14 * CGFloat(others.count - 2)) / CGFloat(others.count - 1)
+                        card(goal, CGSize(width: width, height: 473)).placed(x: 894 + CGFloat(index - 1) * (width + 14), y: 547)
                     }
                 }
             } else {
@@ -47,26 +49,29 @@ struct VisionView: View {
             if count > 0 { Text(count == 1 ? "One thing\nthat matters this year" : "\(count.spelledOut) things\nthat matter this year").padding(.top, 26) }
         }
         .padding(EdgeInsets(top: 34, leading: 38, bottom: 34, trailing: 38))
-        .frame(width: 372, height: 473, alignment: .topLeading)
+        .frame(width: 372, height: 1...2 ~= count ? 960 : 473, alignment: .topLeading)
         .background(Color.blue, in: .rect(cornerRadius: 16))
     }
 
     private func card(_ goal: Vision.Goal, _ size: CGSize, isLarge: Bool = false) -> some View {
-        Button { chosen = goal.id } label: {
+        let title = goal.title.trimmingCharacters(in: .whitespacesAndNewlines), note = goal.note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let showsSteps = isLarge && goal.total > 0, texts = [title, note].filter { !$0.isEmpty }
+        return Button { chosen = goal.id } label: {
             ZStack(alignment: .bottomLeading) {
                 Backdrop(url: pictureURL.url(goal.picture), side: 1200).frame(width: size.width, height: size.height)
-                LinearGradient(colors: [.ink.opacity(0), .ink.opacity(0.92)], startPoint: UnitPoint(x: 0, y: 0.4), endPoint: .bottom)
+                if !texts.isEmpty || showsSteps {
+                    LinearGradient(colors: [.ink.opacity(0), .ink.opacity(0.92)], startPoint: UnitPoint(x: 0, y: 0.4), endPoint: .bottom)
+                }
                 VStack(alignment: .leading, spacing: 0) {
-                    if isLarge {
-                        PixelText(goal.title.uppercased(), size: 170, glows: true)
-                        if !goal.note.isEmpty { Text(goal.note).font(.text(31)).padding(.top, 28) }
-                        if goal.total > 0 {
-                            HStack { Text("Progress"); Spacer(); Text("\(goal.done) of \(goal.total)") }.padding(.top, 26)
-                            Segments(filled: goal.done, count: goal.total).padding(.top, 9)
-                        }
-                    } else {
-                        Text(goal.title).font(.text(31, .medium)).lineLimit(2)
-                        if !goal.note.isEmpty { Text(goal.note).lineLimit(2) }
+                    if !title.isEmpty {
+                        if isLarge { PixelText(title.uppercased(), size: 170, glows: true) } else { Text(title).font(.text(31, .medium)).lineLimit(2) }
+                    }
+                    if !note.isEmpty {
+                        Text(note).font(.text(isLarge ? 31 : 27)).lineLimit(isLarge ? nil : 2).padding(.top, isLarge && !title.isEmpty ? 28 : 0)
+                    }
+                    if showsSteps {
+                        HStack { Text("Progress"); Spacer(); Text("\(goal.done) of \(goal.total)") }.padding(.top, texts.isEmpty ? 0 : 26)
+                        Segments(filled: goal.done, count: goal.total).padding(.top, 9)
                     }
                 }
                 .multilineTextAlignment(.leading)
@@ -74,6 +79,7 @@ struct VisionView: View {
             }
             .frame(width: size.width, height: size.height)
         }
+        .accessibilityLabel(texts.isEmpty ? "Picture" : texts.joined(separator: ", "))
         .buttonStyle(CardButtonStyle(scale: 1, reachAbove: isLarge ? Self.homeSpace : 0))
         .focused($focused, equals: goal.id)
         .zIndex(focused == goal.id ? 1 : 0)

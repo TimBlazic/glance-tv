@@ -60,6 +60,24 @@ struct Field: View {
     }
 }
 
+struct SmallField: View {
+    let label: String
+    @Binding var text: String
+    @FocusState private var isFocused: Bool
+    @State private var isHovered = false
+
+    var body: some View {
+        TextField(label, text: $text)
+            .textFieldStyle(.plain)
+            .focused($isFocused)
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(Color.raised, in: .rect(cornerRadius: 7))
+            .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(Color.paper.opacity(isFocused ? 1 : isHovered ? 0.6 : 0.3)) }
+            .onHover { isHovered = $0 }
+    }
+}
+
 /// Takes a dropped or chosen picture.
 struct PictureWell<Label: View>: View {
     let take: (Data) -> Void

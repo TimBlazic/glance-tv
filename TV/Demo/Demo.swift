@@ -125,12 +125,26 @@ enum Demo {
 struct DemoHome: View {
     var body: some View {
         let defaults = UserDefaults.standard
-        let snapshot: Snapshot? = switch defaults.string(forKey: "data") {
+        var snapshot: Snapshot? = switch defaults.string(forKey: "data") {
         case "broken": Demo.broken()
         case "empty": Demo.empty()
         case "none": nil
         default: Demo.snapshot()
         }
+        // -pictures <count> and -texts none or some thin out the vision board.
+        let _ = {
+            guard var vision = snapshot?.vision.value, let count = defaults.string(forKey: "pictures").flatMap({ Int($0) }) else { return }
+            vision.goals = Array(vision.goals.prefix(count))
+            for index in vision.goals.indices {
+                switch defaults.string(forKey: "texts") {
+                case "none": vision.goals[index] = .init(picture: vision.goals[index].picture)
+                case "some" where index % 2 == 0: vision.goals[index].title = ""
+                case "some": vision.goals[index].note = ""
+                default: break
+                }
+            }
+            snapshot?.vision = .connected(updated: .now, vision)
+        }()
         Group {
             switch defaults.string(forKey: "screen") {
             case "code": CodeView(code: "482915", expires: .now + 300)

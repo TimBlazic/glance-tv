@@ -111,7 +111,7 @@ private struct GoalsPage: View {
     @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
-        Page(number: 3, title: "THIS YEAR", text: "Drop in pictures and write what each one is for.") {
+        Page(number: 3, title: "THIS YEAR", text: "Drop in pictures. Add a title or a note if you like.") {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(156), spacing: 14, alignment: .top), count: 4), alignment: .leading, spacing: 18) {
                     ForEach($dashboard.goals) { $goal in
@@ -157,7 +157,7 @@ private struct GoalCell: View {
     @State private var isHovered = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 6) {
             Picture(url: url, size: CGSize(width: 156, height: 114))
                 .overlay(alignment: .topTrailing) {
                     Button("Remove", systemImage: "xmark.circle.fill", action: remove)
@@ -165,11 +165,11 @@ private struct GoalCell: View {
                         .opacity(isHovered ? 1 : 0)
                 }
                 .onHover { isHovered = $0 }
-            TextField("Triglav", text: $goal.title).font(.text(16, .medium)).padding(.top, 6)
-            TextField("On the top by August", text: $goal.note).opacity(0.64)
+            SmallField(label: "Add a title", text: $goal.title).padding(.top, 2)
+            SmallField(label: "Add a note", text: $goal.note)
             Button(goal.total == 0 ? "Count steps" : "\(goal.done) of \(goal.total)") { isCounting = true }
-                .buttonStyle(.plain)
-                .opacity(goal.total == 0 ? 0.4 : 0.64)
+                .buttonStyle(Pill(height: 30))
+                .padding(.top, 2)
                 .popover(isPresented: $isCounting) {
                     VStack(alignment: .leading) {
                         Stepper("Steps: \(goal.total)", value: $goal.total, in: 0...30)
@@ -179,7 +179,6 @@ private struct GoalCell: View {
                     .onChange(of: goal.total) { goal.done = min(goal.done, goal.total) }
                 }
         }
-        .textFieldStyle(.plain)
         .font(.text(14))
         .frame(width: 156)
     }
