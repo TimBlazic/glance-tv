@@ -204,6 +204,16 @@ struct StripePage: View {
     }
 }
 
+private extension XSpending {
+    var text: String {
+        // Rounded up to a cent, so that it never shows less than it was.
+        let used = ((dollars * 1_000).rounded() / 10).rounded(.up) / 100
+        guard isUsedUp else { return "About $\(used.formatted(.number.precision(.fractionLength(2)).locale(Locale(identifier: "en_GB")))) of $\(Self.limit) used this month." }
+        let day = startsOver.formatted(Date.FormatStyle(locale: Locale(identifier: "en_GB"), timeZone: .gmt).day().month(.wide))
+        return "This month's $\(Self.limit) is used up. Posts wait until \(day), only your followers are still read."
+    }
+}
+
 struct XPage: View {
     let dashboard: Dashboard
     @State private var name = ""
@@ -216,13 +226,17 @@ struct XPage: View {
             VStack(alignment: .leading, spacing: 9) {
                 Step(1) { Text("Open \(Text("[console.x.com](https://console.x.com)").underline()) and choose your app, or make one with New App.") }
                 Step(2) { Text("In **Keys and tokens**, generate the **Bearer Token** and copy it. X shows it once, and a new one replaces the old one.") }
-                Step(3) { Text("Buy credits in the console. This app reads your profile and 5 latest posts once a day, about $1 a month.") }
+                Step(3) { Text("Buy credits in the console. This app reads your profile and new posts once a day and stops at $\(XSpending.limit) a month.") }
                 HStack(spacing: 14) {
                     Field(label: "Username", text: $name).frame(width: 210)
                     Field(label: "Bearer Token", text: $token, isSecret: true)
                 }
                 .padding(.top, 8)
-                if let problem { Text(problem).foregroundStyle(Color.peach) }
+                if let problem {
+                    Text(problem).foregroundStyle(Color.peach)
+                } else if let spending = dashboard.xSpending {
+                    Text(spending.text).foregroundStyle(spending.isUsedUp ? Color.peach : .paper.opacity(0.64)).padding(.top, 2)
+                }
             }
             .padding(.top, 18)
         } footer: {

@@ -57,10 +57,14 @@ import SwiftUI
         dashboard.calendars = ["iCloud", "someone@example.com", "Work"].enumerated().flatMap { index, account in
             ["Family", "Home", "Trips"].map { SharedCalendar(id: account + $0, name: $0, account: account, color: 0x465CD6 << index, isOn: $0 != "Trips") }
         }
+        dashboard.xSpending = XSpending(dollars: 0.12, startsOver: .now)
         for (name, page) in pages {
             dashboard.page = page
             await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-\(name).png"))
         }
+        dashboard.page = .x
+        dashboard.xSpending = XSpending(dollars: 1.98, isUsedUp: true, startsOver: Date(timeIntervalSince1970: 1_801_440_000))
+        await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-x-limit.png"))
         await picture(SendView(dashboard: dashboard), folder.appending(path: "mac-send.png"))
         print("pages: done")
         fflush(stdout)

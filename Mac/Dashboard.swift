@@ -31,6 +31,7 @@ final class Dashboard {
     private(set) var hasX: Bool
     /// With the full names of accounts, which only this Mac shows.
     var calendars: [SharedCalendar] = []
+    var xSpending: XSpending?
     private(set) var isSending = false
     private(set) var linkFolderProblem: String?
     private(set) var isRefreshing = false
@@ -101,7 +102,7 @@ final class Dashboard {
             every(.seconds(60)) { $0.readCalendar() },
             every(.seconds(5)) { await $0.readLinkFolder() },
             every(.seconds(600)) { await $0.readStripe() },
-            // The feed itself asks X only once a day.
+            // The feed itself asks X only once a day, and once more when a month begins.
             every(.seconds(1_800)) { await $0.readX() },
             Task { [weak self] in
                 for await _ in NotificationCenter.default.notifications(named: .EKEventStoreChanged).map({ _ in }) { self?.readCalendar() }
@@ -312,6 +313,7 @@ final class Dashboard {
             try keychain.write(JSONEncoder().encode(account), "x")
             x = feed
             hasX = true
+            xSpending = await feed.spending()
             change { $0.x = stats }
             return nil
         } catch let error as FeedError {
@@ -325,13 +327,15 @@ final class Dashboard {
         keychain.remove("x")
         x = nil
         hasX = false
+        xSpending = nil
         change { $0.x = .notConnected }
     }
 
     private func readX(isAsked: Bool = false) async {
         guard let feed = x else { return }
-        let stats = isAsked ? await feed.refresh() : await feed.read()
+        let stats = isAsked ? await feed.refresh() : await feed.read(), spending = await feed.spending()
         guard feed === x else { return }
+        xSpending = spending
         change { $0.x = stats }
     }
 
