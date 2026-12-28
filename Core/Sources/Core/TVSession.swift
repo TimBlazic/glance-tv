@@ -19,6 +19,8 @@ public final class TVSession {
     public let pictures: PictureStore
     /// Sent from the Mac to be shown right away.
     public var opening: SentLink?
+    /// A window shared from the Mac.
+    public private(set) var video: IncomingVideo?
     /// True after pairing, until the first screen has been left.
     public var isNew = false
 
@@ -64,6 +66,7 @@ public final class TVSession {
         link?.close()
         link = nil
         isConnected = false
+        video = nil
     }
 
     public func pairAgain() {
@@ -75,6 +78,13 @@ public final class TVSession {
     public func opened(_ sent: SentLink) {
         guard let link else { return }
         Task { try? await link.send(ToMac.opened(sent.id)) }
+    }
+
+    public func stopVideo() {
+        guard let video else { return }
+        self.video = nil
+        guard let link else { return }
+        Task { try? await link.send(ToMac.stopVideo(video.id)) }
     }
 
     private func forget() {
@@ -150,6 +160,7 @@ public final class TVSession {
         guard (try? await link.open()) != nil, work != nil else { return link.close() }
         self.link?.close()
         self.link = link
+        video = nil
         isConnected = true
         phase = .home
         while let message = try? await link.receive(ToTV.self, limit: ToTV.limit) {
@@ -166,12 +177,19 @@ public final class TVSession {
                 if (try? pictures.save(contents, as: picture)) != nil { picturesReceived += 1 }
             case .open(let sent):
                 if sent.target.hasValidID { opening = sent }
+            case .videoStarted(let id):
+                video = IncomingVideo(id: id)
+            case .video(let frame):
+                video?.show(frame)
+            case .videoEnded(let id):
+                if video?.id == id { video = nil }
             }
         }
         link.close()
         if self.link === link {
             self.link = nil
             isConnected = false
+            video = nil
         }
     }
 }

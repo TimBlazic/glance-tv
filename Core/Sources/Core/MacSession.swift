@@ -18,6 +18,8 @@ public final class MacSession {
     public private(set) var isConnected = false
     public private(set) var isPairing = false
     public private(set) var problem: Problem?
+    /// The window that the TV shows now.
+    public private(set) var video: OutgoingVideo?
 
     public var snapshot: Snapshot? {
         didSet { if snapshot != oldValue { push() } }
@@ -25,6 +27,9 @@ public final class MacSession {
 
     /// Called when something sent to the TV was opened there.
     @ObservationIgnored public var onOpened: (@MainActor (SentLink.ID) -> Void)?
+
+    /// Called when the TV or a lost connection ended the shared window.
+    @ObservationIgnored public var onVideoEnded: (@MainActor () -> Void)?
 
     @ObservationIgnored private let keys: any KeyStore
     @ObservationIgnored private let find: @MainActor (_ paired: Bool) -> AsyncStream<[FoundTV]>
@@ -103,6 +108,34 @@ public final class MacSession {
         return (try? await link.send(ToTV.open(sent))) != nil
     }
 
+    /// Nil when the TV is not there to show it.
+    public func startVideo() -> OutgoingVideo? {
+        guard let link else { return nil }
+        stopVideo()
+        let video = OutgoingVideo()
+        self.video = video
+        Task {
+            try? await link.send(ToTV.videoStarted(video.id))
+            for await frame in video.frames {
+                try? await link.send(ToTV.video(frame))
+                video.sentOne()
+            }
+            try? await link.send(ToTV.videoEnded(video.id))
+        }
+        return video
+    }
+
+    public func stopVideo() {
+        video?.finish()
+        video = nil
+    }
+
+    private func endVideo() {
+        guard video != nil else { return }
+        stopVideo()
+        onVideoEnded?()
+    }
+
     private func connect() async {
         guard isPaired, let key = keys.load() else { return }
         for tv in pairedTVs {
@@ -120,10 +153,13 @@ public final class MacSession {
                     }
                 case .opened(let id):
                     onOpened?(id)
+                case .stopVideo(let id):
+                    if video?.id == id { endVideo() }
                 }
             }
             self.link = nil
             isConnected = false
+            endVideo()
             return
         }
     }

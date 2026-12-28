@@ -1,3 +1,4 @@
+import CoreMedia
 import Foundation
 import Network
 import Testing
@@ -83,6 +84,49 @@ import Testing
         try await wait("TV notices") { !tv.isConnected }
         #expect(tv.snapshot?.firstName == "Ana")
         #expect(makeTV().snapshot?.firstName == "Ana")
+    }
+
+    @Test func sharesAWindowWhileDataKeepsArriving() async throws {
+        let key = try #require(PairingKey(bytes: Data(repeating: 1, count: 32)))
+        tvKeys.key = key
+        macKeys.key = key
+        let tv = makeTV(), mac = makeMac(for: tv)
+        #expect(mac.startVideo() == nil)
+        mac.snapshot = Snapshot(made: .now)
+        tv.start(); mac.start()
+        defer { tv.stop(); mac.stop() }
+        try await wait("connected") { mac.isConnected && tv.isConnected }
+
+        let video = try #require(mac.startVideo())
+        var sent = 0
+        let start = ContinuousClock.now
+        for index in 0..<60 {
+            if try video.add(TestPicture.make(index), time: CMTime(value: CMTimeValue(index), timescale: 30)) { sent += 1 }
+            if index == 30 { mac.snapshot = Snapshot(made: .now, firstName: "Ana") }
+            if index == 45 { #expect(tv.snapshot?.firstName == "Ana") }
+            try await Task.sleep(until: start + .milliseconds(33 * (index + 1)))
+        }
+        try await wait("all frames arrive") { tv.video?.framesShown == sent }
+        #expect(sent >= 50)
+
+        var ended = 0
+        mac.onVideoEnded = { ended += 1 }
+        tv.stopVideo()
+        #expect(tv.video == nil)
+        try await wait("Mac stops") { mac.video == nil }
+        #expect(ended == 1)
+
+        _ = try #require(mac.startVideo())
+        try await wait("shared again") { tv.video != nil }
+        mac.stopVideo()
+        try await wait("TV closes it") { tv.video == nil }
+        #expect(ended == 1 && mac.isConnected)
+
+        _ = try #require(mac.startVideo())
+        try await wait("shared once more") { tv.video != nil }
+        tv.stop()
+        try await wait("a lost connection ends it") { mac.video == nil }
+        #expect(ended == 2 && tv.video == nil)
     }
 
     @Test func wrongCodeIsRefusedAndReplaced() async throws {

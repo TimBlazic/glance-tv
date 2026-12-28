@@ -6,6 +6,9 @@ enum ToTV: Codable, Sendable {
     case snapshot(Snapshot)
     case picture(Photo, Data)
     case open(SentLink)
+    case videoStarted(UUID)
+    case video(VideoFrame)
+    case videoEnded(UUID)
 }
 
 enum ToMac: Codable, Sendable {
@@ -13,6 +16,7 @@ enum ToMac: Codable, Sendable {
 
     case wants([Photo])
     case opened(SentLink.ID)
+    case stopVideo(UUID)
 }
 
 /// The Bonjour names, built from one name in the app's configuration.
