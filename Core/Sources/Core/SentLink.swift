@@ -54,7 +54,7 @@ public struct SentLink: Codable, Equatable, Identifiable, Sendable {
 
         /// Ids become part of addresses.
         public var hasValidID: Bool {
-            (1...80).contains(id.utf8.count) && id.unicodeScalars.allSatisfy { ("a"..."z") ~= $0 || ("A"..."Z") ~= $0 || ("0"..."9") ~= $0 || "-_.".unicodeScalars.contains($0) }
+            (1...80).contains(id.utf8.count) && id.contains { $0 != "." } && id.unicodeScalars.allSatisfy { ("a"..."z") ~= $0 || ("A"..."Z") ~= $0 || ("0"..."9") ~= $0 || "-_.".unicodeScalars.contains($0) }
         }
     }
 
