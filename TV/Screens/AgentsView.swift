@@ -49,8 +49,8 @@ struct AgentsView: View {
             }
             .scrollIndicators(.hidden)
             .frame(width: 980, height: 824)
-            .placed(x: 50, y: 256)
             .focusSection()
+            .placed(x: 50, y: 256)
         }
     }
 

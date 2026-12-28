@@ -13,9 +13,11 @@
 		A00000000000000000000004 = {isa = PBXFileSystemSynchronizedRootGroup; path = TV; sourceTree = "<group>"; };
 		A00000000000000000000005 = {isa = PBXFileSystemSynchronizedRootGroup; path = Mac; sourceTree = "<group>"; };
 		A00000000000000000000006 = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+		A00000000000000000000050 = {isa = PBXFileSystemSynchronizedRootGroup; path = RemoteTests; sourceTree = "<group>"; };
+		A00000000000000000000051 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RemoteTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000007 = {isa = PBXGroup; children = (A00000000000000000000008); path = Config; sourceTree = "<group>"; };
-		A00000000000000000000003 = {isa = PBXGroup; children = (A00000000000000000000009, A0000000000000000000000A); name = Products; sourceTree = "<group>"; };
-		A00000000000000000000002 = {isa = PBXGroup; children = (A00000000000000000000004, A00000000000000000000005, A00000000000000000000006, A00000000000000000000007, A00000000000000000000003); sourceTree = "<group>"; };
+		A00000000000000000000003 = {isa = PBXGroup; children = (A00000000000000000000009, A0000000000000000000000A, A00000000000000000000051); name = Products; sourceTree = "<group>"; };
+		A00000000000000000000002 = {isa = PBXGroup; children = (A00000000000000000000004, A00000000000000000000005, A00000000000000000000006, A00000000000000000000050, A00000000000000000000007, A00000000000000000000003); sourceTree = "<group>"; };
 		A00000000000000000000020 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		A00000000000000000000021 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000026); runOnlyForDeploymentPostprocessing = 0; };
 		A00000000000000000000022 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
@@ -48,6 +50,21 @@
 			productReference = A0000000000000000000000A;
 			productType = "com.apple.product-type.application";
 		};
+		A00000000000000000000053 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A00000000000000000000054 = {isa = PBXContainerItemProxy; containerPortal = A00000000000000000000001; proxyType = 1; remoteGlobalIDString = A0000000000000000000000B; remoteInfo = TV; };
+		A00000000000000000000055 = {isa = PBXTargetDependency; target = A0000000000000000000000B; targetProxy = A00000000000000000000054; };
+		A00000000000000000000052 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000056;
+			buildPhases = (A00000000000000000000053);
+			buildRules = ();
+			dependencies = (A00000000000000000000055);
+			fileSystemSynchronizedGroups = (A00000000000000000000050);
+			name = RemoteTests;
+			productName = RemoteTests;
+			productReference = A00000000000000000000051;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		A00000000000000000000001 = {
 			isa = PBXProject;
 			attributes = {
@@ -65,7 +82,7 @@
 			productRefGroup = A00000000000000000000003;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (A0000000000000000000000B, A0000000000000000000000C);
+			targets = (A0000000000000000000000B, A0000000000000000000000C, A00000000000000000000052);
 		};
 		A0000000000000000000000D = {isa = XCLocalSwiftPackageReference; relativePath = Core; };
 		A0000000000000000000000E = {isa = XCSwiftPackageProductDependency; productName = Core; };
@@ -153,6 +170,39 @@
 			name = Release;
 		};
 		A00000000000000000000033 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000034, A00000000000000000000035); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A00000000000000000000057 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_PREFIX).tv.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+				TEST_TARGET_NAME = TV;
+			};
+			name = Debug;
+		};
+		A00000000000000000000058 = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_PREFIX).tv.tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 6.0;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+				TEST_TARGET_NAME = TV;
+			};
+			name = Release;
+		};
+		A00000000000000000000056 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000057, A00000000000000000000058); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		A00000000000000000000040 = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = A00000000000000000000008;

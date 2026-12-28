@@ -6,7 +6,7 @@ struct BackgroundView: View {
     let own: Photo?
     let now: Date
     @AppStorage(Background.key) private var used = Background.standard
-    @State private var preview: Background = .landscape(.alps)
+    @State private var preview: Background = .landscape(.earth)
     @FocusState private var focused: String?
     @Environment(\.pictureURL) private var pictureURL
 
@@ -43,17 +43,19 @@ struct BackgroundView: View {
                 ForEach(Landscape.allCases) { landscape in thumbnail(.landscape(landscape), landscape.url, landscape.name) }
                 if let ownURL { thumbnail(.own, ownURL, "Your own photo") } else { ownTile }
             }
-            .placed(x: 80, y: 688, width: 1760)
+            .frame(width: 1760, alignment: .leading)
             .focusSection()
+            .placed(x: 80, y: 688)
             HStack(spacing: 28) {
                 BackButton()
                 Text("Background")
             }
+            .acrossTheScreen()
             .placed(x: 80, y: 46)
         }
         .screen()
-        .onAppear { preview = used == .standard ? .landscape(.alps) : used }
-        .defaultFocus($focused, used == .standard ? Landscape.alps.rawValue : used.rawValue, priority: .userInitiated)
+        .onAppear { preview = used == .standard ? .landscape(.earth) : used }
+        .defaultFocus($focused, used == .standard ? Landscape.earth.rawValue : used.rawValue, priority: .userInitiated)
         .onChange(of: focused) { if let focused, focused != "use" { preview = Background(rawValue: focused) } }
     }
 
@@ -61,7 +63,7 @@ struct BackgroundView: View {
         switch preview {
         case .landscape(let landscape): landscape.url
         case .own: ownURL
-        case .standard: Landscape.alps.url
+        case .standard: Landscape.earth.url
         }
     }
 
@@ -71,7 +73,7 @@ struct BackgroundView: View {
 
     private var hint: String {
         if preview == .own && ownURL == nil { return "Open \(Bundle.main.appName) on your Mac and choose a background there." }
-        return preview == used ? "On your home screens now" : "Preview"
+        return preview == used ? "On your home screen now" : "Preview"
     }
 
     private func thumbnail(_ background: Background, _ url: URL?, _ name: String) -> some View {

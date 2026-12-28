@@ -30,6 +30,7 @@ struct XView: View {
                             .focused($focused, equals: .profile)
                     }
                 }
+                .acrossTheScreen()
                 .placed(x: 80, y: 46)
             }
             .disabled(showsProfile)
@@ -90,7 +91,6 @@ struct XView: View {
                 tab("Best this month", isOn: showsBest) { showsBest = true }
             }
             .padding(EdgeInsets(top: 34, leading: 0, bottom: 18, trailing: 0))
-            .focusSection()
             let shown = (showsBest ? best : stats.latestPosts).prefix(3)
             ForEach(shown) { PostRow(post: $0, size: 27, lines: 1).padding(.vertical, 14).overlay(alignment: .top) { Color.paper.opacity(0.15).frame(height: 1) } }
             if shown.isEmpty { Text(showsBest ? "No posts this month yet" : "No posts yet").opacity(0.64) }
@@ -98,7 +98,8 @@ struct XView: View {
         .padding(EdgeInsets(top: 34, leading: 38, bottom: 0, trailing: 38))
         .frame(width: 620, height: 628, alignment: .topLeading)
         .background(Color.ink, in: .rect(cornerRadius: 16))
-        .placed(x: 1220, y: 392)
+        .acrossTheScreen(alignment: .trailing)
+        .placed(x: 80, y: 392)
     }
 
     private func number(_ label: String, _ value: Int) -> some View {

@@ -24,6 +24,7 @@ struct EarnedView: View {
                 Text("Earned")
                 if source.value != nil { picker }
             }
+            .acrossTheScreen()
             .placed(x: 80, y: 46)
             .disabled(isChoosing)
             if isChoosing { menu }

@@ -63,15 +63,16 @@ struct VideoView: View {
                     Button("Keep for later") { goBack() }.buttonStyle(PillButtonStyle.large(width: 300))
                 }
                 .padding(.top, 48)
-                .focusSection()
             }
             .frame(width: 1080, height: 860, alignment: .leading)
+            .focusSection()
             .placed(x: 80, y: 160)
             if !later.isEmpty { list }
             HStack(spacing: 28) {
                 BackButton()
                 Text("Sent from your \(link.sender)")
             }
+            .acrossTheScreen()
             .placed(x: 80, y: 46)
         }
         .screen()
@@ -105,6 +106,7 @@ struct VideoView: View {
                 .buttonStyle(CardButtonStyle())
             }
         }
+        .frame(height: 660, alignment: .top)
         .focusSection()
         .placed(x: 1300, y: 360)
     }
@@ -144,13 +146,15 @@ struct MusicView: View {
                     if isMine { Button("Next") { Task { await player.next() } }.buttonStyle(PillButtonStyle.large(width: 260)) }
                 }
                 .padding(.top, 36)
-                .focusSection()
             }
-            .placed(x: 1010, y: 170, width: 830)
+            .frame(width: 830, alignment: .leading)
+            .acrossTheScreen(alignment: .trailing)
+            .placed(x: 80, y: 170)
             HStack(spacing: 28) {
                 BackButton(isOnLight: true)
                 Text("Sent from your \(link.sender)")
             }
+            .acrossTheScreen()
             .placed(x: 80, y: 46)
         }
         .foregroundStyle(Color.ink)

@@ -17,8 +17,8 @@ struct WeekView: View {
                     today(events.on(now)).focused($focused, equals: .today)
                     ForEach(days(events), id: \.date) { day in dayCard(day.date, day.events, day.color) }
                 }
-                .placed(x: 80, y: 226)
                 .focusSection()
+                .placed(x: 80, y: 226)
             } else {
                 Message(title: source.problem ?? "Not connected", detail: "Open \(Bundle.main.appName) on your Mac to connect your calendar.").placed(x: 80, y: 276)
             }
