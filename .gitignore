@@ -4,7 +4,3 @@ build/
 DerivedData/
 xcuserdata/
 Config/Local.xcconfig
-
-# Pictures without a known licence stay on this machine
-TV/Pictures/*.jpg
-TV/Demo/*.jpg
