@@ -111,6 +111,38 @@ enum Demo {
         return snapshot
     }
 
+    static func named(_ name: String?) -> Snapshot? {
+        switch name {
+        case "broken": broken()
+        case "empty": empty()
+        case "long": long()
+        case "none": nil
+        default: snapshot()
+        }
+    }
+
+    static func long(now: Date = .now) -> Snapshot {
+        var snapshot = snapshot(now: now)
+        snapshot.firstName = "Maximiliana"
+        let text = "Every customer is moved and the old checkout has had no orders since Friday evening, so may I delete it together with its tables?"
+        snapshot.agents = .connected(updated: now, Agents(questions: (1...3).map {
+            .init(id: "\($0)", text: "\(["First", "Second", "Third"][$0 - 1]): \(text)", project: "a-project-with-a-very-long-name-indeed", tool: "Claude", asked: now - 90_000)
+        }))
+        if var earnings = snapshot.earnings.value {
+            let amounts = ["EUR", "USD", "GBP"].map { Money(minorUnits: 123_456_700, currency: $0) }
+            earnings.recurring = amounts
+            for index in earnings.periods.indices { earnings.periods[index].total = amounts }
+            snapshot.earnings = .connected(updated: now, earnings)
+        }
+        if var stats = snapshot.x.value {
+            stats.followers = 1_234_567
+            stats.posts = (0..<5).map { .init(id: "\($0)", text: $0 == 2 ? "Short one" : text, date: now - Double($0) * 90_000, views: 12_345, likes: 1_234, reposts: 3, replies: 123) }
+            snapshot.x = .connected(updated: now, stats)
+        }
+        snapshot.calendar = .connected(updated: now, (1...6).map { CalendarEvent(id: "\($0)", title: "Quarterly planning with everyone from the office", start: now + Double($0) * 3_600, origin: .google) })
+        return snapshot
+    }
+
     static func empty(now: Date = .now) -> Snapshot {
         Snapshot(
             made: now, firstName: "Demo", agents: .connected(updated: now, Agents(questions: [])), usage: .connected(updated: now, Usage(meters: [])),
@@ -121,16 +153,29 @@ enum Demo {
     }
 }
 
-/// Opens with -demo. Takes -screen and -data to go straight to one screen in one state.
+/// Opens with -demo. Takes -screen and -data to go straight to one screen in one state. With -busy new data arrives every second.
 struct DemoHome: View {
+    @State private var seconds = 0
+    @State private var snapshot = Demo.named(UserDefaults.standard.string(forKey: "data"))
+
     var body: some View {
-        let defaults = UserDefaults.standard
-        var snapshot: Snapshot? = switch defaults.string(forKey: "data") {
-        case "broken": Demo.broken()
-        case "empty": Demo.empty()
-        case "none": nil
-        default: Demo.snapshot()
+        screen.task {
+            guard ProcessInfo.processInfo.arguments.contains("-busy") else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                seconds += 1
+            }
         }
+    }
+
+    @ViewBuilder private var screen: some View {
+        let defaults = UserDefaults.standard
+        var snapshot = snapshot
+        let _ = {
+            guard seconds > 0, var x = snapshot?.x.value else { return }
+            x.followers += seconds
+            snapshot?.x = .connected(updated: .now, x)
+        }()
         // -pictures <count> and -texts none or some thin out the vision board.
         let _ = {
             guard var vision = snapshot?.vision.value, let count = defaults.string(forKey: "pictures").flatMap({ Int($0) }) else { return }
@@ -161,10 +206,10 @@ struct DemoHome: View {
 
     private static func path(_ name: String?) -> [Screen] {
         let screens: [String: [Screen]] = [
-            "panels": [], "agents": [.agents], "agent": [.agents, .agent("1")], "week": [.week], "earned": [.earned], "vision": [.vision],
+            "agents": [.agents], "agent": [.agents, .agent("1")], "week": [.week], "earned": [.earned], "vision": [.vision],
             "x": [.x], "usage": [.usage], "background": [.background], "sent": [.sent],
         ]
-        return name.flatMap { screens[$0] }.map { [.panels] + $0 } ?? []
+        return name.flatMap { screens[$0] } ?? []
     }
 }
 

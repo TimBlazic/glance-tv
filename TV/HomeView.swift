@@ -2,7 +2,7 @@ import Core
 import SwiftUI
 
 enum Screen: Hashable {
-    case panels, agents, agent(String), week, earned, vision, x, usage, background, sent
+    case agents, agent(String), week, earned, vision, x, usage, background, sent
 }
 
 struct HomeView: View {
@@ -11,7 +11,7 @@ struct HomeView: View {
     var opening: SentLink?
     var opened: (SentLink) -> Void = { _ in }
     @State var path: [Screen] = []
-    @State private var lastPanel = "agents"
+    @State private var lastItem = "agents"
     @State private var lastQuestion: String?
     @State private var player = MusicPlayer()
 
@@ -24,27 +24,23 @@ struct HomeView: View {
                         .id(screen)
                         .onExitCommand { back() }
                 } else {
-                    Button { path = [.panels] } label: { HorizonView(snapshot: snapshot, now: context.date) }
-                        .buttonStyle(StillButtonStyle())
-                        .onMoveCommand { _ in path = [.panels] }
+                    HorizonView(snapshot: snapshot, now: context.date, pairAgain: pairAgain, start: lastItem) { screen, item in
+                        lastItem = item
+                        lastQuestion = nil
+                        path = [screen]
+                    }
                 }
             }
             .environment(\.goBack) { back() }
             .animation(.easeOut(duration: 0.25), value: path)
         }
-        .onChange(of: opening?.id, initial: true) { if opening != nil { path = [.panels, .sent] } }
+        .onChange(of: opening?.id, initial: true) { if opening != nil { (path, lastItem) = ([.sent], "sent") } }
     }
 
     private func back() { if !path.isEmpty { path.removeLast() } }
 
     @ViewBuilder private func detail(_ screen: Screen, _ snapshot: Snapshot, _ now: Date) -> some View {
         switch screen {
-        case .panels:
-            PanelsView(snapshot: snapshot, now: now, pairAgain: pairAgain, start: lastPanel) { screen, panel in
-                lastPanel = panel
-                lastQuestion = nil
-                path.append(screen)
-            }
         case .agents:
             AgentsView(source: snapshot.agents, now: now, start: lastQuestion) {
                 lastQuestion = $0.id
@@ -60,8 +56,4 @@ struct HomeView: View {
         case .sent: SentView(latest: opening, links: snapshot.sent, now: now, player: player, opened: opened)
         }
     }
-}
-
-private struct StillButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }

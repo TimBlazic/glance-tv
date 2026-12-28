@@ -120,13 +120,11 @@ struct Questions: View {
     let now: Date
     let limit: Int
     var size: CGFloat = 31
-    var hasLines = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             ForEach(agents.questions.prefix(limit)) { question in
                 VStack(alignment: .leading, spacing: 6) {
-                    if hasLines { Color.ink.opacity(0.19).frame(height: 1).padding(.bottom, 12) }
                     Text(question.text).font(.text(size, .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Text("\(question.project), \(question.tool), \(question.age(now: now))").lineLimit(1).opacity(0.64)
                 }
@@ -152,6 +150,11 @@ extension View {
             .clipped()
             .font(.text(27))
             .foregroundStyle(Color.paper)
+    }
+
+    /// Lets the remote find a small button from anywhere above or below it. Goes before placed, which moves only what is seen.
+    func acrossTheScreen(alignment: Alignment = .leading) -> some View {
+        frame(width: 1760, alignment: alignment).focusSection()
     }
 
     func placed(x: CGFloat, y: CGFloat, width: CGFloat? = nil, height: CGFloat? = nil) -> some View {

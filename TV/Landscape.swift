@@ -28,7 +28,7 @@ enum Landscape: String, CaseIterable, Identifiable {
     }
 }
 
-/// What the person chose for the home screens. Until then each home screen has its own photo.
+/// What the person chose for the home screen.
 enum Background: RawRepresentable, Equatable {
     static let key = "background"
     case standard, own, landscape(Landscape)

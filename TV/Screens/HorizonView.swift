@@ -4,6 +4,11 @@ import SwiftUI
 struct HorizonView: View {
     let snapshot: Snapshot
     let now: Date
+    var pairAgain: (() -> Void)?
+    let start: String
+    let open: (Screen, String) -> Void
+    @State private var asksToPair = false
+    @FocusState private var focused: String?
     @AppStorage(Background.key) private var background = Background.standard
     @Environment(\.status) private var status
     @Environment(\.pictureURL) private var pictureURL
@@ -11,6 +16,11 @@ struct HorizonView: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             photo
+            if ![.standard, .landscape(.earth)].contains(background) {
+                LinearGradient(stops: [
+                    .init(color: .ink.opacity(0.7), location: 0), .init(color: .ink.opacity(0.6), location: 0.6), .init(color: .ink.opacity(0), location: 1),
+                ], startPoint: .top, endPoint: .bottom).placed(x: 0, y: 0, width: 1920, height: 520)
+            }
             LinearGradient(colors: [.dusk.opacity(0), .dusk], startPoint: .top, endPoint: .bottom).placed(x: 0, y: 560, width: 1920, height: 190)
             LinearGradient(stops: [.init(color: .dusk, location: 0), .init(color: .ink, location: 0.7)], startPoint: .top, endPoint: .bottom)
                 .placed(x: 0, y: 740, width: 1920, height: 340)
@@ -23,19 +33,51 @@ struct HorizonView: View {
             }
             .frame(width: 700, alignment: .trailing)
             .placed(x: 1140, y: 60)
-            VisionBoard(source: snapshot.vision, size: CGSize(width: 210, height: 140), gap: 10, radius: 10).placed(x: 1410, y: 176)
+            pills.placed(x: 80, y: 340)
+            // As wide as the numbers below it, so that up from any of them leads to the pictures.
+            item("vision", .vision, CardButtonStyle(corners: .all(10))) {
+                VisionBoard(source: snapshot.vision, size: CGSize(width: 210, height: 140), gap: 10, radius: 10)
+            }
+            .frame(width: 910, alignment: .trailing)
+            .focusSection()
+            .placed(x: 930, y: 176)
 
-            agents.placed(x: 80, y: 596)
+            item("agents", .agents, CardButtonStyle(corners: .all(26))) { agents }.placed(x: 80, y: 596)
             HStack(alignment: .top, spacing: 40) {
-                number("Earned this month", snapshot.earnings.value?.month.main, detail: snapshot.earnings.value?.month.others, problem: snapshot.earnings.problem)
-                number("MRR", snapshot.earnings.value?.recurring.main, detail: snapshot.earnings.value?.recurring.others, problem: snapshot.earnings.problem)
-                number("Followers on X", snapshot.x.value?.followers.formatted(.number.locale(.app)), problem: snapshot.x.problem)
+                item("earned", .earned) { number("Earned this month", snapshot.earnings.value?.month.main, detail: snapshot.earnings.value?.month.others, problem: snapshot.earnings.problem) }
+                item("mrr", .earned) { number("MRR", snapshot.earnings.value?.recurring.main, detail: snapshot.earnings.value?.recurring.others, problem: snapshot.earnings.problem) }
+                item("x", .x) { number("Followers on X", snapshot.x.value?.followers.formatted(.number.locale(.app)), problem: snapshot.x.problem) }
             }
             .placed(x: 930, y: 600, width: 910)
-            week.placed(x: 930, y: 780, width: 440)
-            usage.placed(x: 1430, y: 780, width: 410)
+            item("week", .week) { week.frame(width: 440, alignment: .leading) }.placed(x: 930, y: 780)
+            item("usage", .usage) { usage.frame(width: 410, alignment: .leading) }.placed(x: 1430, y: 780)
         }
         .screen()
+        .defaultFocus($focused, start, priority: .userInitiated)
+        .task { focused = start }
+        .confirmationDialog("Pair with a Mac again?", isPresented: $asksToPair) {
+            Button("Show a new code", role: .destructive) { pairAgain?() }
+        } message: {
+            Text("This Apple TV forgets the Mac it is paired with and everything that Mac sent.")
+        }
+    }
+
+    private func item(_ id: String, _ screen: Screen, _ style: some ButtonStyle = TextButtonStyle(), @ViewBuilder content: () -> some View) -> some View {
+        Button { open(screen, id) } label: { content().multilineTextAlignment(.leading) }
+            .buttonStyle(style)
+            .focused($focused, equals: id)
+            .zIndex(focused == id ? 1 : 0)
+    }
+
+    private var pills: some View {
+        HStack(spacing: 14) {
+            Button("Change background") { open(.background, "background") }.focused($focused, equals: "background")
+            if !snapshot.sent.isEmpty { Button("Sent to your TV") { open(.sent, "sent") }.focused($focused, equals: "sent") }
+            if pairAgain != nil { Button("Pair again") { asksToPair = true }.focused($focused, equals: "pair") }
+        }
+        .buttonStyle(PillButtonStyle(color: .ink.opacity(0.5)))
+        .frame(width: 830, alignment: .leading)
+        .focusSection()
     }
 
     @ViewBuilder private var photo: some View {
@@ -84,7 +126,7 @@ struct HorizonView: View {
     private func number(_ label: String, _ value: String?, detail: String? = nil, problem: String?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(label).lineLimit(1)
-            if let value { PixelText(value, size: 70, glows: true) } else { Text(problem ?? "Not connected").lineLimit(2).opacity(0.64) }
+            if let value { PixelText(value, size: 70, glows: true) } else { Text(problem ?? "Not connected").lineLimit(3).opacity(0.64) }
             if let detail { Text(detail).lineLimit(1).opacity(0.64) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

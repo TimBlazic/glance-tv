@@ -16,11 +16,13 @@ private struct FocusRing: ViewModifier {
     let isFocused: Bool
     let corners: RectangleCornerRadii
     var scale: CGFloat = 1.02
+    var gap: CGFloat = 8.5
+    var width: CGFloat = 5
 
     func body(content: Content) -> some View {
         content
             .clipShape(.rect(cornerRadii: corners))
-            .overlay { UnevenRoundedRectangle(cornerRadii: corners).inset(by: -8.5).stroke(Color.paper, lineWidth: isFocused ? 5 : 0) }
+            .overlay { UnevenRoundedRectangle(cornerRadii: corners).inset(by: -gap).stroke(Color.paper, lineWidth: isFocused ? width : 0) }
             .shadow(color: Color(red: 147 / 255, green: 163 / 255, blue: 242 / 255).opacity(isFocused ? 0.5 : 0), radius: 35)
             .scaleEffect(isFocused ? scale : 1)
             .animation(.easeOut(duration: 0.18), value: isFocused)
@@ -39,6 +41,20 @@ struct CardButtonStyle: ButtonStyle {
             .modifier(FocusRing(isFocused: isFocused, corners: corners, scale: scale))
             .opacity(configuration.isPressed ? 0.85 : 1)
             .padding(.top, -reachAbove)
+    }
+}
+
+/// For texts that lie on the background without a card of their own.
+struct TextButtonStyle: ButtonStyle {
+    @Environment(\.isFocused) private var isFocused
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(14)
+            .background(Color.ink.opacity(isFocused ? 0.5 : 0))
+            .modifier(FocusRing(isFocused: isFocused, corners: .all(12), scale: 1, gap: 0, width: 4))
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .padding(-14)
     }
 }
 
