@@ -143,10 +143,11 @@ struct Questions: View {
 }
 
 extension View {
-    func screen() -> some View {
+    /// The pictures that come with the app have dots of their own, so the grid is left out where one fills the screen.
+    func screen(hasGrid: Bool = true) -> some View {
         frame(width: 1920, height: 1080, alignment: .topLeading)
             .background(Color.ink)
-            .overlay { FineGrid() }
+            .overlay { if hasGrid { FineGrid() } }
             .clipped()
             .font(.text(27))
             .foregroundStyle(Color.paper)

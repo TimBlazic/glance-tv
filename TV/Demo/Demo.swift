@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Made-up content for previews and the simulator. Release builds leave this folder out.
 enum Demo {
-    static let lookup = PictureLookup { Landscape(rawValue: $0.id)?.url }
+    static let lookup = PictureLookup { Bundle.main.url(forResource: $0.id, withExtension: "jpg") }
 
     static func snapshot(now: Date = .now) -> Snapshot {
         func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
@@ -85,21 +85,21 @@ enum Demo {
                 CalendarEvent(id: "9", title: "Coffee with Ana", start: at(-3, 10), end: at(-3, 11), origin: .apple, calendar: "Home"),
             ]),
             vision: .connected(updated: now, Vision(year: 2027, goals: [
-                .init(picture: Photo(id: "alps"), title: "Summit", note: "On the top by August", done: 3, total: 8),
-                .init(picture: Photo(id: "coast"), title: "By the sea", note: "One whole week"),
-                .init(picture: Photo(id: "emerald-lake"), title: "Cold lake", note: "Swim in ten"),
-                .init(picture: Photo(id: "forest-lake"), title: "More outside", note: "Every weekend"),
-                .init(picture: Photo(id: "meadow"), title: "Two weeks off", note: "In May"),
+                .init(picture: Photo(id: "demo-general"), title: "Summit", note: "On the top by August", done: 3, total: 8),
+                .init(picture: Photo(id: "demo-rider"), title: "Learn to ride", note: "A lesson every week"),
+                .init(picture: Photo(id: "demo-herakles"), title: "Get stronger", note: "Three times a week"),
+                .init(picture: Photo(id: "demo-ugolino"), title: "Worry less", note: "Phone off at nine"),
+                .init(picture: Photo(id: "demo-fortuna"), title: "Two weeks off", note: "Rome in May"),
             ])),
             sent: [
-                SentLink(target: .video("demo"), title: "The first people on the summit", detail: "Alpine Stories", picture: Photo(id: "pyrenees"), sender: "Mac", sent: ago(1)),
-                SentLink(target: .video("demo2"), title: "Swimming in cold water", detail: "Lake Diary", picture: Photo(id: "emerald-lake"), sender: "Mac", sent: ago(300)),
-                SentLink(target: .video("demo3"), title: "A week in the north", detail: "Slow Travel", picture: Photo(id: "coast"), sender: "Mac", sent: ago(900)),
+                SentLink(target: .video("demo"), title: "How to cast a horse in bronze", detail: "Workshop Stories", picture: Photo(id: "rider"), sender: "Mac", sent: ago(1)),
+                SentLink(target: .video("demo2"), title: "A day in old Rome", detail: "Slow Travel", picture: Photo(id: "demo-fortuna"), sender: "Mac", sent: ago(300)),
+                SentLink(target: .video("demo3"), title: "Twelve labours in ten minutes", detail: "Short Myths", picture: Photo(id: "demo-herakles"), sender: "Mac", sent: ago(900)),
             ]
         )
     }
 
-    static let song = SentLink(target: .song("1"), title: "Night Drive", detail: "Northern Rooms", picture: Photo(id: "mount-baker"), sender: "Mac", sent: .now)
+    static let song = SentLink(target: .song("1"), title: "Night Drive", detail: "Northern Rooms", picture: Photo(id: "demo-herakles"), sender: "Mac", sent: .now)
 
     static func broken(now: Date = .now) -> Snapshot {
         var snapshot = snapshot(now: now)
@@ -124,6 +124,8 @@ enum Demo {
     static func named(_ name: String?) -> Snapshot? {
         var snapshot = state(name)
         snapshot?.home = home()
+        // -own YES is for a photo sent from the Mac.
+        if UserDefaults.standard.bool(forKey: "own") { snapshot?.ownBackground = Photo(id: "demo-fortuna") }
         snapshot?.calendars = name == "long" ? (0..<16).map {
             SharedCalendar(id: "\($0)", name: "\($0 + 1) Everything the whole office needs to know", account: ["iCloud", "Gmail", "A company with a long name", "Other"][$0 / 4], color: 0x465CD6 + $0 * 9_000)
         } : [

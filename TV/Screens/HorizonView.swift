@@ -15,18 +15,22 @@ struct HorizonView: View {
     @Environment(\.status) private var status
     @Environment(\.pictureURL) private var pictureURL
 
+    private var ownURL: URL? { snapshot.ownBackground.flatMap(pictureURL.url) }
+    private var showsOwn: Bool { background == .own && ownURL != nil }
     private var layout: HomeLayout { snapshot.home ?? .standard }
 
     var body: some View {
         let plan = HomePlan(layout)
         ZStack(alignment: .topLeading) {
             photo(isOpen: plan.isOpen)
-            if ![.standard, .landscape(.earth)].contains(background) {
+            if !showsOwn {
+                Shade(hasGreeting: true)
+            } else {
                 LinearGradient(stops: [
                     .init(color: .ink.opacity(0.7), location: 0), .init(color: .ink.opacity(0.6), location: 0.6), .init(color: .ink.opacity(0), location: 1),
                 ], startPoint: .top, endPoint: .bottom).placed(x: 0, y: 0, width: 1920, height: 520)
             }
-            if !plan.isOpen {
+            if showsOwn, !plan.isOpen {
                 LinearGradient(colors: [.dusk.opacity(0), .dusk], startPoint: .top, endPoint: .bottom).placed(x: 0, y: 560, width: 1920, height: 190)
                 LinearGradient(stops: [.init(color: .dusk, location: 0), .init(color: .ink, location: 0.7)], startPoint: .top, endPoint: .bottom)
                     .placed(x: 0, y: 740, width: 1920, height: 340)
@@ -60,7 +64,7 @@ struct HorizonView: View {
             row(plan.numbers, layout.shown(in: .numbers), plan)
             row(plan.blocks, layout.shown(in: .blocks).filter { $0 != .agents }, plan)
         }
-        .screen()
+        .screen(hasGrid: showsOwn)
         .defaultFocus($focused, target(start, plan), priority: .userInitiated)
         .task { focus(start, plan) }
         .onChange(of: focused) { if let focused { last = focused } }
@@ -157,9 +161,9 @@ struct HorizonView: View {
 
     @ViewBuilder private func photo(isOpen: Bool) -> some View {
         switch background {
-        case .standard, .landscape(.earth): Backdrop(.earth).frame(width: 1920, height: 1080).offset(y: isOpen ? 0 : -330)
-        case .landscape(let landscape): Backdrop(landscape).frame(width: 1920, height: 1080).offset(y: isOpen ? 0 : -120)
-        case .own: Backdrop(url: snapshot.ownBackground.flatMap(pictureURL.url) ?? Landscape.earth.url).frame(width: 1920, height: 1080).offset(y: isOpen ? 0 : -120)
+        case .landscape(let landscape): Backdrop(landscape).frame(width: 1920, height: 1080)
+        case .own where ownURL != nil: Backdrop(url: ownURL).frame(width: 1920, height: 1080).offset(y: isOpen ? 0 : -120)
+        case .standard, .own: Backdrop(.standard).frame(width: 1920, height: 1080)
         }
     }
 

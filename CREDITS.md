@@ -4,26 +4,15 @@
 
 Glance Pixel (`Shared/Pixel.ttf`) was drawn for this app and is under the MIT licence of the project. Red Hat Display is under the SIL Open Font License, in `Shared/RedHatDisplay/OFL.txt`.
 
-## Photos
+## Backgrounds
 
-The photos in `TV/Pictures` were cropped and recoloured for this app. They are not covered by the MIT licence of the code.
+The backgrounds in `TV/Pictures`, and the pieces of them in `TV/Demo/Pictures`, were cut out, recoloured and composed for Glance. The pictures they are made from come from The Metropolitan Museum of Art, [Open Access](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access), CC0 1.0. The works are in the public domain.
 
-CC0 1.0, from Unsplash through Wikimedia Commons:
-
-| File | Title | Author | Page |
-| --- | --- | --- | --- |
-| `alps.jpg` | Swiss Alps | Vladimir Nordmann | [Commons](<https://commons.wikimedia.org/wiki/File:Swiss_Alps_(Unsplash).jpg>) |
-| `atacama.jpg` | Atacama Desert | Marcus Dall Col | [Commons](<https://commons.wikimedia.org/wiki/File:Atacama_Desert_(Unsplash).jpg>) |
-| `coast.jpg` | Drone view of coastal lagoon | Dawid Zawiła | [Commons](<https://commons.wikimedia.org/wiki/File:Drone_view_of_coastal_lagoon_(Unsplash).jpg>) |
-| `emerald-lake.jpg` | Where the mountains meet the sky | Linford Miles | [Commons](<https://commons.wikimedia.org/wiki/File:Where_the_mountains_meet_the_sky_(Unsplash).jpg>) |
-| `pyrenees.jpg` | Taüll — Catalan Pyrenees | Jan Phoenix | [Commons](<https://commons.wikimedia.org/wiki/File:Taüll_—_Catalan_Pyrenees_(Unsplash).jpg>) |
-| `forest-lake.jpg` | Passo Falzarego, Italy | Ales Krivec | [Commons](<https://commons.wikimedia.org/wiki/File:Passo_Falzarego,_Italy_(Unsplash).jpg>) |
-| `mount-baker.jpg` | White Mount Baker slope | David Preston | [Commons](<https://commons.wikimedia.org/wiki/File:White_Mount_Baker_slope_(Unsplash).jpg>) |
-| `meadow.jpg` | Shrine Pass Road, Red Cliff, United States | Joel Holland | [Commons](<https://commons.wikimedia.org/wiki/File:Shrine_Pass_Road,_Red_Cliff,_United_States_(Unsplash).jpg>) |
-
-NASA, public domain:
-
-| File | Title | Author | Page |
-| --- | --- | --- | --- |
-| `earth.jpg` | A reddish airglow blankets Earth beneath the Milky Way (iss073e0982696) | NASA Johnson Space Center | [Commons](<https://commons.wikimedia.org/wiki/File:A_reddish_airglow_blankets_Earth_beneath_the_Milky_Way_(iss073e0982696).jpg>) |
-| `scandinavia.jpg` | ISS-43 Southern Scandinavia | NASA, ISS Expedition 43 | [Commons](<https://commons.wikimedia.org/wiki/File:ISS-43_Southern_Scandinavia.jpg>) |
+| File | Statue or object | Landscape |
+| --- | --- | --- |
+| `general.jpg` | [Marble head of a Greek general](https://www.metmuseum.org/art/collection/search/251493), Roman, 1st-2nd century CE | [Heart of the Andes](https://www.metmuseum.org/art/collection/search/10481), Frederic Edwin Church, 1859 |
+| `proserpina.jpg` | [Rape of Proserpina](https://www.metmuseum.org/art/collection/search/208847), Doccia Porcelain Manufactory, ca. 1750 | [Mountain Range](https://www.metmuseum.org/art/collection/search/11007), James M. Hart, 1850-55 |
+| `rider.jpg` | [Horse and rider startled by a snake](https://www.metmuseum.org/art/collection/search/203916), early 16th century | [Heart of the Andes](https://www.metmuseum.org/art/collection/search/10481), Frederic Edwin Church, 1859 |
+| `fortuna.jpg` | [Marble statue of Tyche-Fortuna restored with the portrait head of a woman](https://www.metmuseum.org/art/collection/search/255112), Roman, 1st or 2nd century CE | |
+| `herakles.jpg` | [Marble head of Herakles](https://www.metmuseum.org/art/collection/search/252932), Roman, 1st century CE | |
+| `ugolino.jpg` | [Ugolino and His Sons](https://www.metmuseum.org/art/collection/search/204812), Jean-Baptiste Carpeaux, 1865-67 | |

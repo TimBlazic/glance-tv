@@ -45,7 +45,7 @@ struct VideoView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Backdrop(url: link.picture.flatMap(pictureURL.url) ?? Landscape.coast.url).frame(width: 1920, height: 1080)
+            Backdrop(url: link.picture.flatMap(pictureURL.url) ?? Landscape.rider.url).frame(width: 1920, height: 1080)
             LinearGradient(stops: [
                 .init(color: .ink.opacity(0.5), location: 0), .init(color: .ink.opacity(0), location: 0.25),
                 .init(color: .ink.opacity(0), location: 0.4), .init(color: .ink.opacity(0.9), location: 0.9),
@@ -93,7 +93,7 @@ struct VideoView: View {
             ForEach(later.prefix(4)) { item in
                 Button { choose(item) } label: {
                     HStack(spacing: 24) {
-                        Backdrop(url: item.picture.flatMap(pictureURL.url) ?? Landscape.meadow.url, side: 480).frame(width: 200, height: 112).clipShape(.rect(cornerRadius: 10))
+                        Backdrop(url: item.picture.flatMap(pictureURL.url) ?? Landscape.fortuna.url, side: 480).frame(width: 200, height: 112).clipShape(.rect(cornerRadius: 10))
                         VStack(alignment: .leading, spacing: 0) {
                             Text(item.title).font(.text(27, .medium)).lineLimit(2).multilineTextAlignment(.leading)
                             Text("From your \(item.sender)").opacity(0.64)
@@ -131,7 +131,7 @@ struct MusicView: View {
             Color.flame
             Clock(now: now)
             Group {
-                if let artwork = entry?.artwork { ArtworkImage(artwork, width: 850, height: 850) } else { Backdrop(url: link.picture.flatMap(pictureURL.url) ?? Landscape.mountBaker.url).frame(width: 850, height: 850) }
+                if let artwork = entry?.artwork { ArtworkImage(artwork, width: 850, height: 850) } else { Backdrop(url: link.picture.flatMap(pictureURL.url) ?? Landscape.herakles.url).frame(width: 850, height: 850) }
             }
             .clipShape(.rect(cornerRadius: 16))
             .placed(x: 80, y: 170)

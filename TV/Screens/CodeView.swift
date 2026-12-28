@@ -7,8 +7,8 @@ struct CodeView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Backdrop(.earth).frame(width: 1920, height: 1080)
-            Color.ink.opacity(0.35)
+            Backdrop(.standard).frame(width: 1920, height: 1080)
+            LinearGradient(stops: [.init(color: .ink.opacity(0.6), location: 0.8), .init(color: .ink.opacity(0.85), location: 0.9)], startPoint: .top, endPoint: .bottom)
             PixelText("HELLO.", size: 130, glows: true).placed(x: 80, y: 64)
             Text("1 of 2").frame(width: 300, alignment: .trailing).placed(x: 1540, y: 60)
             Text(code == nil ? "Connecting to your Mac" : "Type this code on your Mac")
@@ -29,7 +29,7 @@ struct CodeView: View {
             }
             .placed(x: 80, y: 980, width: 1760)
         }
-        .screen()
+        .screen(hasGrid: false)
         .onAppear { setIdle(disabled: true) }
         .onDisappear { setIdle(disabled: false) }
     }

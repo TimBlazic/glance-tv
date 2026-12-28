@@ -16,7 +16,7 @@ struct WeekView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            PhotoHeader(landscape: .meadow, top: 150, height: 462)
+            PhotoHeader(landscape: .proserpina, top: 60, height: 462)
             PixelText(title, size: 130, glows: true).placed(x: 292, y: 64, width: 1130)
             Clock(now: now, note: source.note(now: now))
             if source.value != nil, calendars.isAllOff {

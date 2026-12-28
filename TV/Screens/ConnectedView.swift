@@ -6,7 +6,7 @@ struct ConnectedView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Backdrop(.alps).frame(width: 1920, height: 1080)
+            Backdrop(.herakles).frame(width: 1920, height: 1080)
             LinearGradient(colors: [.ink.opacity(0.75), .ink.opacity(0.4)], startPoint: .leading, endPoint: .trailing)
             PixelText("CONNECTED.", size: 130, glows: true).placed(x: 80, y: 64)
             Text("2 of 2").frame(width: 300, alignment: .trailing).placed(x: 1540, y: 60)
@@ -17,7 +17,7 @@ struct ConnectedView: View {
             .placed(x: 80, y: 400, width: 900)
             Button("Open the dashboard", action: open).buttonStyle(PillButtonStyle.large()).focused($isFocused).placed(x: 80, y: 916)
         }
-        .screen()
+        .screen(hasGrid: false)
         .task { isFocused = true }
     }
 }

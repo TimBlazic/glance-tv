@@ -60,7 +60,7 @@ struct VisionView: View {
             ZStack(alignment: .bottomLeading) {
                 Backdrop(url: pictureURL.url(goal.picture), side: 1200).frame(width: size.width, height: size.height)
                 if !texts.isEmpty || showsSteps {
-                    LinearGradient(colors: [.ink.opacity(0), .ink.opacity(0.92)], startPoint: UnitPoint(x: 0, y: 0.4), endPoint: .bottom)
+                    LinearGradient(stops: [.init(color: .ink.opacity(0), location: 0.4), .init(color: .ink.opacity(0.7), location: 0.78), .init(color: .ink.opacity(0.92), location: 1)], startPoint: .top, endPoint: .bottom)
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     if !title.isEmpty {

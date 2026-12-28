@@ -10,7 +10,7 @@ struct AgentsView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            PhotoHeader(landscape: .atacama, top: 210, height: 482)
+            PhotoHeader(landscape: .fortuna, top: 80, height: 482)
             PixelText("AGENTS", size: 130, glows: true).placed(x: 292, y: 64)
             Clock(now: now, note: source.note(now: now, freshFor: 600))
 
@@ -106,7 +106,7 @@ struct AgentView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Backdrop(.atacama).frame(width: 1920, height: 1080).offset(x: -410).frame(width: 740, height: 1080, alignment: .leading).clipped().placed(x: 1180, y: 0)
+            Backdrop(.fortuna).frame(width: 1920, height: 1080).offset(x: -885).frame(width: 740, height: 1080, alignment: .leading).clipped().placed(x: 1180, y: 0)
             LinearGradient(stops: [
                 .init(color: .night.opacity(0.8), location: 0), .init(color: .night.opacity(0.25), location: 0.25),
                 .init(color: .ink.opacity(0.6), location: 0.6), .init(color: .ink, location: 1),

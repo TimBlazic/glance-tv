@@ -6,7 +6,7 @@ struct BackgroundView: View {
     let own: Photo?
     let now: Date
     @AppStorage(Background.key) private var used = Background.standard
-    @State private var preview: Background = .landscape(.earth)
+    @State private var preview: Background = .landscape(.standard)
     @FocusState private var focused: String?
     @Environment(\.pictureURL) private var pictureURL
 
@@ -53,9 +53,9 @@ struct BackgroundView: View {
             .acrossTheScreen()
             .placed(x: 80, y: 46)
         }
-        .screen()
-        .onAppear { preview = used == .standard ? .landscape(.earth) : used }
-        .defaultFocus($focused, used == .standard ? Landscape.earth.rawValue : used.rawValue, priority: .userInitiated)
+        .screen(hasGrid: preview == .own)
+        .onAppear { preview = used == .standard ? .landscape(.standard) : used }
+        .defaultFocus($focused, used == .standard ? Landscape.standard.rawValue : used.rawValue, priority: .userInitiated)
         .onChange(of: focused) { if let focused, focused != "use" { preview = Background(rawValue: focused) } }
     }
 
@@ -63,7 +63,7 @@ struct BackgroundView: View {
         switch preview {
         case .landscape(let landscape): landscape.url
         case .own: ownURL
-        case .standard: Landscape.earth.url
+        case .standard: Landscape.standard.url
         }
     }
 

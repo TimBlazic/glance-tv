@@ -125,7 +125,7 @@
 				TARGETED_DEVICE_FAMILY = 3;
 				TVOS_DEPLOYMENT_TARGET = 18.0;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
-				EXCLUDED_SOURCE_FILE_NAMES = Demo.swift;
+				EXCLUDED_SOURCE_FILE_NAMES = "Demo.swift demo-*.jpg";
 			};
 			name = Release;
 		};

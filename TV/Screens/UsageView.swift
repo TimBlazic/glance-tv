@@ -14,7 +14,7 @@ struct UsageView: View {
         }
         let tools = Array((usage?.tools ?? []).prefix(2))
         ZStack(alignment: .topLeading) {
-            PhotoHeader(landscape: .scandinavia, top: 504, height: 522)
+            PhotoHeader(landscape: .rider, top: 20, height: 522)
             PixelText("AI USAGE", size: 130, glows: true).placed(x: 292, y: 64)
             Clock(now: now, note: tools.isEmpty ? nil : source.note(now: now))
             if let usage {
