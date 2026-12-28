@@ -55,7 +55,10 @@ import XCTest
         XCTAssertEqual(press(.up), "Calendars")
         XCTAssertEqual(press(.up), "Back to home")
         XCTAssertEqual(press(.down), "Calendars")
-        XCTAssertEqual(press(.down), today)
+        // The day right below the button, still in this week.
+        press(.down)
+        for _ in 0..<6 { press(.left) }
+        XCTAssertEqual(label, today)
         seen = [today]
         for _ in 0..<4 { seen.append(press(.left)) }
         XCTAssertEqual(Set(seen).count, 5, "\(seen)")
