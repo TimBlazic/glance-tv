@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDisplayName</key>
+	<string>$(APP_NAME)</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_$(SERVICE_NAME)._tcp</string>
+		<string>_$(SERVICE_NAME)-pair._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Connects your Mac and your Apple TV.</string>
+	<key>ServiceName</key>
+	<string>$(SERVICE_NAME)</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Pixel.ttf</string>
+		<string>RedHatDisplay[wght].ttf</string>
+	</array>
+</dict>
+</plist>
