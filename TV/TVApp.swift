@@ -14,7 +14,7 @@ struct TVApp: App {
         WindowGroup {
             Group {
                 #if DEBUG && targetEnvironment(simulator)
-                if ProcessInfo.processInfo.arguments.contains("-demo") { DemoHome() } else { content }
+                if isDemo { DemoHome() } else { content }
                 #else
                 content
                 #endif
@@ -24,9 +24,16 @@ struct TVApp: App {
             .onChange(of: session.snapshot?.ownBackground) { _, new in if new != nil { background = .own } }
         }
         .onChange(of: scenePhase, initial: true) {
+            #if DEBUG && targetEnvironment(simulator)
+            if isDemo { return }
+            #endif
             if scenePhase == .active { session.start() } else if scenePhase == .background { session.stop() }
         }
     }
+
+    #if DEBUG && targetEnvironment(simulator)
+    private var isDemo: Bool { ProcessInfo.processInfo.arguments.contains("-demo") }
+    #endif
 
     @ViewBuilder private var content: some View {
         switch session.phase {

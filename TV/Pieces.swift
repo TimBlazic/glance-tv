@@ -62,6 +62,9 @@ struct VisionBoard: View {
                 }
             }
             .frame(width: size.width * 2 + gap, height: size.height * 2 + gap)
+            .contentShape(.rect)
+            .accessibilityElement()
+            .accessibilityLabel("Vision board")
         }
     }
 
