@@ -56,18 +56,22 @@ extension Int {
     }
 }
 
-extension [CalendarEvent] {
-    func thisWeek(now: Date) -> [CalendarEvent] {
-        let today = Calendar.current.startOfDay(for: now)
-        let end = Calendar.current.date(byAdding: .day, value: 7, to: today)!
-        return filter { $0.start < end && ($0.isAllDay ? $0.end > today : $0.end > now) }.sorted { $0.start < $1.start }
+extension CalendarEvent {
+    /// Short, for a card.
+    func time(on day: Date) -> String {
+        switch span(on: day) {
+        case .allDay: "All day"
+        case .hours(nil, let end): "Until \(end?.clock ?? "")"
+        case .hours(let start?, _): start.clock
+        }
     }
 
-    /// Events that touch the day, also the ones that began before it.
-    func on(_ day: Date) -> [CalendarEvent] {
-        let start = Calendar.current.startOfDay(for: day), end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
-        return filter { $0.start < end && ($0.end > start || $0.start == start) }
-            .sorted { ($0.isAllDay ? 0 : 1, $0.start) < ($1.isAllDay ? 0 : 1, $1.start) }
+    /// From when to when, with the day where it is another one.
+    func hours(on day: Date) -> String {
+        guard case .hours(let from, let to) = span(on: day) else { return "All day" }
+        func text(_ date: Date) -> String { "\(date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).locale(.app))) \(date.clock)" }
+        if start == end { return start.clock }
+        return "\(from?.clock ?? text(start)) to \(to?.clock ?? text(end))"
     }
 }
 

@@ -259,14 +259,24 @@ public struct CalendarEvent: Codable, Equatable, Identifiable, Sendable {
     public var end: Date
     public var isAllDay: Bool
     public var origin: Origin
+    public var place: String?
+    /// The name of the calendar it is in.
+    public var calendar: String?
+    public var notes: String?
 
-    public init(id: String, title: String, start: Date, end: Date? = nil, isAllDay: Bool = false, origin: Origin) {
+    public init(
+        id: String, title: String, start: Date, end: Date? = nil, isAllDay: Bool = false, origin: Origin,
+        place: String? = nil, calendar: String? = nil, notes: String? = nil
+    ) {
         self.id = id
         self.title = title
         self.start = start
         self.end = max(start, end ?? start)
         self.isAllDay = isAllDay
         self.origin = origin
+        self.place = place
+        self.calendar = calendar
+        self.notes = notes
     }
 }
 

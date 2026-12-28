@@ -39,6 +39,7 @@ final class Dashboard {
     @ObservationIgnored private let pictures: PictureStore
     @ObservationIgnored private let claude: ClaudeFeed
     @ObservationIgnored private let usage: ClaudeUsage
+    @ObservationIgnored private var claudeReading: ClaudeFeed.Reading?
     @ObservationIgnored private let calendar = CalendarFeed()
     @ObservationIgnored private var stripe: StripeFeed?
     @ObservationIgnored private var x: XFeed?
@@ -170,28 +171,33 @@ final class Dashboard {
         case .missing: "Claude Code was not found"
         default: nil
         }
-        await readClaude()
+        showClaude()
     }
 
     /// Connected, but there is no number to show.
     var isWaitingForLimits: Bool { hasLimits && planLimits?.meters.isEmpty ?? true }
 
     private func readClaude() async {
-        let reading = choices.usesClaude ? await claude.read() : nil
-        let isOn = choices.usesClaude, now = Date.now
+        claudeReading = choices.usesClaude ? await claude.read() : nil
+        showClaude()
+    }
+
+    /// The first reading of a week of transcripts can take minutes, and the limits do not wait for it.
+    private func showClaude() {
+        let reading = claudeReading, isOn = choices.usesClaude, now = Date.now
         planLimits?.meters.removeAll { $0.resets.map { $0 <= now } ?? false }
         let meters = hasLimits ? planLimits : nil, isWaiting = isWaitingForLimits
         let problem = limitsProblem.map { "\($0) on your Mac" } ?? "Waiting for your Claude limits"
         change {
-            if isOn, let reading {
+            if !isOn {
+                $0.agents = .notConnected
+            } else if let reading {
                 // The time alone is not worth a message every ten seconds.
                 if $0.agents.value != reading.agents || now.timeIntervalSince($0.agents.updated ?? .distantPast) > 60 {
                     $0.agents = .connected(updated: now, reading.agents)
                 }
-            } else {
-                $0.agents = .notConnected
             }
-            if isOn || hasLimits {
+            if reading != nil || hasLimits {
                 let usage = Usage(meters: meters?.meters ?? [], projects: reading?.projects ?? [])
                 // Limits are as old as the last answer from Claude Code. Without them only the shares count, and those are fresh.
                 if isWaiting {

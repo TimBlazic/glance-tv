@@ -137,6 +137,12 @@ import Testing
         #expect(CalendarFeed.origin(type: .exchange, account: "Work") == .other)
     }
 
+    @Test func notesKeepTheirFirstLinesWithoutLinks() {
+        #expect(CalendarFeed.lines("<b>Bring</b> the plan &amp; a pen<br>https://meet.example.com/abc<p>Second</p>\n\n───────\nThird\nFourth", limit: 3) == "Bring the plan & a pen\nSecond\nThird")
+        #expect(CalendarFeed.lines("Join: https://example.com", limit: 2) == nil)
+        #expect(CalendarFeed.lines(nil, limit: 2) == nil)
+    }
+
     @Test func picturesAreMadeSmallerWithoutTheirPlace() throws {
         let context = try #require(CGContext(data: nil, width: 400, height: 200, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
         let data = NSMutableData()

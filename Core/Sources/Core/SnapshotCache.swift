@@ -14,7 +14,19 @@ public struct SnapshotCache: @unchecked Sendable {
 
     @discardableResult
     public func save(_ snapshot: Snapshot) -> Bool {
-        guard let data = try? JSONEncoder().encode(snapshot), data.count <= Self.limit else { return false }
+        guard var data = try? JSONEncoder().encode(snapshot) else { return false }
+        if data.count > Self.limit, let events = snapshot.calendar.value {
+            // Only this week is needed until the Mac is back.
+            var small = snapshot
+            let week = events.thisWeek(now: snapshot.made).map { event in
+                var event = event
+                event.notes = nil
+                return event
+            }
+            small.calendar = snapshot.calendar.problem.map { .failing($0, updated: snapshot.calendar.updated, week) } ?? .connected(updated: snapshot.calendar.updated ?? snapshot.made, week)
+            data = (try? JSONEncoder().encode(small)) ?? data
+        }
+        guard data.count <= Self.limit else { return false }
         defaults.set(data, forKey: Self.key)
         return true
     }

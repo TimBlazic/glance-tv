@@ -77,10 +77,13 @@ enum Demo {
             calendar: .connected(updated: now, [
                 CalendarEvent(id: "1", title: "Client call", start: at(0, 23, 30), end: at(0, 23, 55), origin: .google),
                 CalendarEvent(id: "2", title: "Dentist", start: at(1, 9, 30), origin: .apple),
-                CalendarEvent(id: "3", title: "Design review", start: at(1, 13), origin: .google),
+                CalendarEvent(id: "3", title: "Design review", start: at(1, 13), end: at(1, 14, 30), origin: .google, place: "Office, second floor", calendar: "Work", notes: "Bring the new home screen.\nDecide what goes first."),
                 CalendarEvent(id: "4", title: "Football", start: at(2, 18), origin: .apple),
                 CalendarEvent(id: "5", title: "Dinner with friends", start: at(3, 20), origin: .apple),
                 CalendarEvent(id: "6", title: "Lunch at home", start: at(5, 11), origin: .apple),
+                CalendarEvent(id: "7", title: "Night train", start: at(8, 22), end: at(9, 7, 20), origin: .apple, place: "Main station", calendar: "Travel"),
+                CalendarEvent(id: "8", title: "Winter holiday", start: at(9, 0), end: at(13, 0) - 1, isAllDay: true, origin: .apple, calendar: "Family"),
+                CalendarEvent(id: "9", title: "Coffee with Ana", start: at(-3, 10), end: at(-3, 11), origin: .apple, calendar: "Home"),
             ]),
             vision: .connected(updated: now, Vision(year: 2027, goals: [
                 .init(picture: Photo(id: "alps"), title: "Triglav", note: "On the top by August", done: 3, total: 8),
@@ -139,8 +142,20 @@ enum Demo {
             stats.posts = (0..<5).map { .init(id: "\($0)", text: $0 == 2 ? "Short one" : text, date: now - Double($0) * 90_000, views: 12_345, likes: 1_234, reposts: 3, replies: 123) }
             snapshot.x = .connected(updated: now, stats)
         }
-        snapshot.calendar = .connected(updated: now, (1...6).map { CalendarEvent(id: "\($0)", title: "Quarterly planning with everyone from the office", start: now + Double($0) * 3_600, origin: .google) })
+        snapshot.calendar = .connected(updated: now, (-14...60).flatMap { fullDay($0, now: now, notes: text) })
         return snapshot
+    }
+
+    private static func fullDay(_ day: Int, now: Date, notes: String) -> [CalendarEvent] {
+        let start = Calendar.current.date(byAdding: .day, value: day, to: Calendar.current.startOfDay(for: now))!
+        return (0..<12).map { index in
+            let from = start + Double(index + 8) * 3_600
+            return CalendarEvent(
+                id: "\(day) \(index)", title: "Quarterly planning with everyone from the office", start: from, end: from + 3_600, isAllDay: index == 3, origin: .google,
+                place: "A meeting room with a very long name on the fourth floor of the old building, entrance from the courtyard",
+                calendar: "Everything the whole office needs to know", notes: "\(notes)\n\(notes)"
+            )
+        }
     }
 
     static func empty(now: Date = .now) -> Snapshot {
@@ -199,6 +214,12 @@ struct DemoHome: View {
             case "music": HomeView(snapshot: snapshot, opening: Demo.song)
             case "period": EarnedView(source: snapshot?.earnings ?? .notConnected, now: .now, isChoosing: true)
             case "profile": XView(source: snapshot?.x ?? .notConnected, now: .now, showsProfile: true)
+            // -first <number> starts the row that many days after today, or before it with an m in front. -day opens the details of a day the same way.
+            case "days":
+                WeekView(
+                    source: snapshot?.calendar ?? .notConnected, now: .now, first: Self.number("first") ?? 0,
+                    opened: Self.number("day").flatMap { Calendar.current.date(byAdding: .day, value: $0, to: Calendar.current.startOfDay(for: .now)) }
+                )
             case let name: HomeView(snapshot: snapshot, path: Self.path(name))
             }
         }
@@ -212,6 +233,10 @@ struct DemoHome: View {
             }
         })
         .environment(\.pictureURL, Demo.lookup)
+    }
+
+    private static func number(_ key: String) -> Int? {
+        UserDefaults.standard.string(forKey: key).flatMap { Int($0.replacing("m", with: "-")) }
     }
 
     private static func path(_ name: String?) -> [Screen] {

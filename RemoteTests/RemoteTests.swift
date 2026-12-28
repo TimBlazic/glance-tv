@@ -34,7 +34,83 @@ import XCTest
     }
     func testAgents() { check("agents") }
     func testAgent() { check("agent") }
-    func testWeek() { check("week") }
+    func testWeek() { check("week", from: ["broken"]) }
+
+    /// Goes over the end of the week and back over its start, one day at a time.
+    func testWeekMovesDayByDay() {
+        launch("week", "normal")
+        let today = label
+        XCTAssert(today.hasPrefix("Today, "), today)
+        var seen = [today]
+        for _ in 0..<9 { seen.append(press(.right)) }
+        XCTAssertEqual(Set(seen).count, 10, "\(seen)")
+        XCTAssert(app.buttons["Today"].exists && !app.buttons[today].exists)
+        XCTAssertEqual(press(.up), "Today")
+        XCTAssertEqual(press(.up), "Back to home")
+        XCTAssertEqual(press(.down), "Today")
+        XCTAssertEqual(press(.select), today)
+        XCTAssertFalse(app.buttons["Today"].exists)
+        XCTAssertEqual(press(.up), "Back to home")
+        XCTAssertEqual(press(.down), today)
+        seen = [today]
+        for _ in 0..<4 { seen.append(press(.left)) }
+        XCTAssertEqual(Set(seen).count, 5, "\(seen)")
+        XCTAssertEqual(press(.right), seen[3])
+    }
+
+    func testWeekStopsAtItsEnds() {
+        launch("days", "empty", ["-first", "52"])
+        for _ in 0..<12 { press(.right) }
+        let last = label
+        XCTAssertEqual(press(.right), last)
+        launch("days", "empty", ["-first", "m12"])
+        for _ in 0..<12 { press(.left) }
+        let first = label
+        XCTAssertEqual(press(.left), first)
+        XCTAssertNotEqual(first, last)
+    }
+
+    /// The details stay in front until they are closed, and then the same day has focus.
+    func testDayDetails() {
+        for state in ["normal", "long", "empty"] {
+            launch("week", state)
+            press(.right)
+            let day = press(.right)
+            press(.select)
+            XCTAssert(app.buttons["Close"].waitForExistence(timeout: 5), "\(state): does not open")
+            var seen: Set = [label]
+            for _ in 0..<14 { seen.insert(press(.down)) }
+            for way in [.left, .right] as [XCUIRemote.Button] { XCTAssertFalse(press(way).contains(day), "\(state): focus leaves the details") }
+            for _ in 0..<15 { press(.up) }
+            XCTAssertEqual(label, "Close", state)
+            print("REACHED details, \(state): \(seen.count) places")
+            // Repeated titles, but every event has its own time.
+            XCTAssertGreaterThanOrEqual(seen.count, ["normal": 1, "long": 12][state] ?? 1, state)
+            XCTAssertEqual(press(.select), day, state)
+            press(.select)
+            XCTAssert(app.buttons["Close"].waitForExistence(timeout: 5))
+            XCTAssertEqual(press(.menu), day, state)
+            XCTAssertFalse(app.buttons["Close"].exists, state)
+        }
+    }
+
+    private func launch(_ screen: String, _ state: String, _ more: [String] = []) {
+        app.launchArguments = ["-demo", "-busy", "-data", state, "-screen", screen] + more
+        app.launch()
+        XCTAssert(app.buttons.firstMatch.waitForExistence(timeout: 20))
+        usleep(700_000)
+    }
+
+    private var label: String {
+        let element = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        return element.exists ? element.label : ""
+    }
+
+    @discardableResult private func press(_ button: XCUIRemote.Button) -> String {
+        XCUIRemote.shared.press(button)
+        usleep(500_000)
+        return label
+    }
     func testEarned() { check("earned") }
     func testPeriods() { check("period", from: ["normal"]) }
     func testX() { check("x") }
