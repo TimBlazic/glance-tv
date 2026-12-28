@@ -80,6 +80,23 @@ private struct ConnectFooter: View {
     }
 }
 
+private struct Step<Content: View>: View {
+    let number: Int
+    let content: Content
+
+    init(_ number: Int, @ViewBuilder content: () -> Content) {
+        self.number = number
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("\(number)").monospacedDigit().opacity(0.64)
+            content.tint(.paper).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 struct LimitsPage: View {
     let dashboard: Dashboard
     @State private var problem: String?
@@ -141,40 +158,33 @@ struct StripePage: View {
 
 struct XPage: View {
     let dashboard: Dashboard
-    @State private var keys = XKeys(consumerKey: "", consumerSecret: "", token: "", tokenSecret: "")
+    @State private var name = ""
+    @State private var token = ""
     @State private var problem: String?
     @State private var isBusy = false
 
     var body: some View {
-        Page(title: "X", text: "Paste the keys of your own X developer app.") {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("X charges you for each day it is asked, so this app asks once a day: for your profile and your 20 latest posts.")
-                Link("Open the X developer console", destination: URL(string: "https://console.x.com")!).underline()
-                Grid(horizontalSpacing: 14, verticalSpacing: 12) {
-                    GridRow {
-                        Field(label: "API key", text: $keys.consumerKey, isSecret: true)
-                        Field(label: "API key secret", text: $keys.consumerSecret, isSecret: true)
-                    }
-                    GridRow {
-                        Field(label: "Access token", text: $keys.token, isSecret: true)
-                        Field(label: "Access token secret", text: $keys.tokenSecret, isSecret: true)
-                    }
+        Page(title: "X", text: "You need your username and one token.") {
+            VStack(alignment: .leading, spacing: 9) {
+                Step(1) { Text("Open \(Text("[console.x.com](https://console.x.com)").underline()) and choose your app, or make one with New App.") }
+                Step(2) { Text("In **Keys and tokens**, generate the **Bearer Token** and copy it. X shows it once, and a new one replaces the old one.") }
+                Step(3) { Text("Buy credits in the console. This app reads your profile and 5 latest posts once a day, about $1 a month.") }
+                HStack(spacing: 14) {
+                    Field(label: "Username", text: $name).frame(width: 210)
+                    Field(label: "Bearer Token", text: $token, isSecret: true)
                 }
-                .padding(.top, 4)
+                .padding(.top, 8)
                 if let problem { Text(problem).foregroundStyle(Color.peach) }
             }
-            .padding(.top, 20)
+            .padding(.top, 18)
         } footer: {
             ConnectFooter(dashboard: dashboard, isConnected: dashboard.hasX, isBusy: isBusy) {
                 dashboard.disconnectX()
                 dashboard.page = .sources
             } connect: {
-                func trim(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
                 Task {
                     isBusy = true
-                    problem = await dashboard.connectX(XKeys(
-                        consumerKey: trim(keys.consumerKey), consumerSecret: trim(keys.consumerSecret), token: trim(keys.token), tokenSecret: trim(keys.tokenSecret)
-                    ))
+                    problem = await dashboard.connectX(name: name, token: token)
                     isBusy = false
                     if problem == nil { dashboard.page = .sources }
                 }

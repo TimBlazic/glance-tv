@@ -200,8 +200,10 @@ public struct XStats: Codable, Equatable, Sendable {
         public var likes: Int
         public var reposts: Int
         public var replies: Int
+        /// When these numbers were read. Older posts keep their last ones.
+        public var read: Date?
 
-        public init(id: String, text: String, date: Date, views: Int, likes: Int, reposts: Int, replies: Int) {
+        public init(id: String, text: String, date: Date, views: Int, likes: Int, reposts: Int, replies: Int, read: Date? = nil) {
             self.id = id
             self.text = text
             self.date = date
@@ -209,6 +211,7 @@ public struct XStats: Codable, Equatable, Sendable {
             self.likes = likes
             self.reposts = reposts
             self.replies = replies
+            self.read = read
         }
     }
 

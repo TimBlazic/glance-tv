@@ -6,7 +6,7 @@ import SwiftUI
 /// Reads every connected source and keeps the TV up to date.
 @MainActor @Observable
 final class Dashboard {
-    enum Page: Equatable { case sources, limits, stripe, x, code, goals, look, phone }
+    enum Page: String { case sources, limits, stripe, x, code, goals, look, phone }
 
     struct Choices: Codable {
         var firstName: String?
@@ -55,12 +55,14 @@ final class Dashboard {
         let saved = try? JSONDecoder().decode(Choices.self, from: Data(contentsOf: folder.appending(path: "choices.json")))
         choices = saved ?? Choices(firstName: NSFullUserName().split(separator: " ").first.map(String.init))
         let stripeKey = keychain.read("stripe").flatMap { String(data: $0, encoding: .utf8) }
-        let xKeys = keychain.read("x").flatMap { try? JSONDecoder().decode(XKeys.self, from: $0) }
+        let xAccount = keychain.read("x").flatMap { try? JSONDecoder().decode(XAccount.self, from: $0) }
+        // Older versions kept four keys there that X is about to retire.
+        if xAccount == nil { keychain.remove("x") }
         hasStripe = stripeKey != nil
-        hasX = xKeys != nil
+        hasX = xAccount != nil
         hasLimits = self.limits.isConnected
         stripe = stripeKey.map { StripeFeed(key: $0) }
-        x = xKeys.map { XFeed(keys: $0, file: xFile) }
+        x = xAccount.map { XFeed(account: $0, file: xFile) }
         session.snapshot = Snapshot(made: .now)
         session.onOpened = { [weak self] id in self?.markOpened(id) }
         publishChoices()
@@ -230,18 +232,23 @@ final class Dashboard {
 
     // MARK: X
 
-    func connectX(_ keys: XKeys) async -> String? {
-        guard keys.isComplete else { return "Fill in all four." }
+    /// Keeps the token only when X accepts it.
+    func connectX(name: String, token: String) async -> String? {
+        guard let account = XAccount(name: name, token: token) else { return "Type your X username, like in x.com/username." }
+        guard !account.token.isEmpty else { return "Paste the Bearer Token too." }
+        let feed = XFeed(account: account, file: xFile)
         do {
-            try keychain.write(JSONEncoder().encode(keys), "x")
+            let stats = try await feed.connect()
+            try keychain.write(JSONEncoder().encode(account), "x")
+            x = feed
+            hasX = true
+            change { $0.x = stats }
+            return nil
+        } catch let error as FeedError {
+            return error == .offline ? "No internet connection. Try again when you are online." : error.message + "."
         } catch {
-            return "The keys could not be saved to your Keychain."
+            return "The token could not be saved to your Keychain."
         }
-        XFeed.allowRetry(file: xFile)
-        x = XFeed(keys: keys, file: xFile)
-        hasX = true
-        await readX()
-        return snapshot.x.problem
     }
 
     func disconnectX() {

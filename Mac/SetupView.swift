@@ -24,6 +24,8 @@ struct SetupView: View {
         .tint(.blue)
         .preferredColorScheme(.dark)
         .ignoresSafeArea()
+        // The window is taller than the page by its hidden title bar.
+        .containerBackground(Color.panel, for: .window)
     }
 }
 

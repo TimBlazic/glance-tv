@@ -9,6 +9,7 @@ struct MacApp: App {
     init() {
         #if DEBUG
         let dashboard = Demo.dashboard ?? .standard
+        if let page = UserDefaults.standard.string(forKey: "page").flatMap(Dashboard.Page.init) { dashboard.page = page }
         #else
         let dashboard = Dashboard.standard
         #endif
