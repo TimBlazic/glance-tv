@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The pictures that come with the app. CREDITS.md says where each one is from.
 enum Landscape: String, CaseIterable, Identifiable {
-    case general, proserpina, rider, fortuna, herakles, ugolino
+    case general, proserpina, rider, fortuna, herakles, ugolino, victory, globe, laurel, nydia
 
     static let standard = Landscape.general
 

@@ -58,9 +58,9 @@ Pictures you add on the Mac, each with a title, a note and progress if you like.
 
 ### Backgrounds
 
-Pick one of six backgrounds on the TV, or send a photo of your own from the Mac.
+Pick one of ten backgrounds on the TV, or send a photo of your own from the Mac.
 
-![Six backgrounds to choose from](docs/tv-backgrounds.jpg)
+![Ten backgrounds to choose from](docs/tv-backgrounds.jpg)
 
 ### Send to the TV
 

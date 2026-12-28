@@ -16,3 +16,7 @@ The backgrounds in `TV/Pictures`, and the pieces of them in `TV/Demo/Pictures`, 
 | `fortuna.jpg` | [Marble statue of Tyche-Fortuna restored with the portrait head of a woman](https://www.metmuseum.org/art/collection/search/255112), Roman, 1st or 2nd century CE | |
 | `herakles.jpg` | [Marble head of Herakles](https://www.metmuseum.org/art/collection/search/252932), Roman, 1st century CE | |
 | `ugolino.jpg` | [Ugolino and His Sons](https://www.metmuseum.org/art/collection/search/204812), Jean-Baptiste Carpeaux, 1865-67 | |
+| `victory.jpg` | [Victory](https://www.metmuseum.org/art/collection/search/12019), Augustus Saint-Gaudens, 1892-1903 | [Mount Chocorua and Lake](https://www.metmuseum.org/art/collection/search/11902), William Trost Richards, 1873 |
+| `globe.jpg` | [Celestial globe with clockwork](https://www.metmuseum.org/art/collection/search/193606), Gerhard Emmoser, 1579 | [From the Flume House, Franconia, New Hampshire](https://www.metmuseum.org/art/collection/search/11893), William Trost Richards, 1872 |
+| `laurel.jpg` | [Head of Victory](https://www.metmuseum.org/art/collection/search/12003), Augustus Saint-Gaudens, 1897-1903, cast 1907 | |
+| `nydia.jpg` | [Nydia, the Blind Flower Girl of Pompeii](https://www.metmuseum.org/art/collection/search/11951), Randolph Rogers, 1853-54, carved 1859 | |
