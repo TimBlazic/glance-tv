@@ -8,6 +8,7 @@ struct XView: View {
     @State private var showsBest = false
     @FocusState private var focused: Control?
     private enum Control { case profile, close }
+    @Environment(\.refresh) private var refresh
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -20,6 +21,11 @@ struct XView: View {
                 } else {
                     Message(title: source.problem ?? "Not connected", detail: "Open \(Bundle.main.appName) on your Mac to connect X.")
                         .foregroundStyle(Color.ink).placed(x: 80, y: 190)
+                }
+                if source.value != nil {
+                    refreshRow.frame(width: 620, alignment: .leading).acrossTheScreen(alignment: .trailing).placed(x: 80, y: 312)
+                } else if source.problem != nil {
+                    refreshRow.acrossTheScreen().placed(x: 80, y: 340)
                 }
                 HStack(spacing: 28) {
                     BackButton(isOnLight: true)
@@ -41,12 +47,23 @@ struct XView: View {
         .animation(.easeOut(duration: 0.25), value: showsProfile)
     }
 
+    private var refreshRow: some View {
+        HStack(spacing: 24) {
+            RefreshButton(part: .x)
+                .buttonStyle(PillButtonStyle(height: 56, color: .ink.opacity(0.1), text: .ink, focusedColor: .ink, focusedText: .paper))
+            // What just happened, what is wrong, or when it was read.
+            if let text = refresh.isRunning ? "Asking X" : refresh.result.flatMap({ $0 == "Updated" ? nil : $0 }) ?? (source.value == nil ? nil : source.problem) ?? source.updated.map({ "Updated \(Calendar.current.isDate($0, inSameDayAs: now) ? "" : "\($0.recentDay(now: now)) ")\($0.clock)" }) {
+                Text(text).foregroundStyle(Color.ink).lineLimit(2).minimumScaleFactor(0.8)
+            }
+        }
+    }
+
     private func newThisWeek(_ stats: XStats) -> String? {
         stats.newThisWeek(now: now).map { $0 < 0 ? "\(-$0) fewer this week" : "\($0) new this week" }
     }
 
     @ViewBuilder private func followers(_ stats: XStats) -> some View {
-        PixelText(stats.followers.formatted(.number.locale(.app)), size: 280).placed(x: 80, y: 146, width: 1500)
+        PixelText(stats.followers.formatted(.number.locale(.app)), size: 280).placed(x: 80, y: 146, width: 1100)
         if let new = newThisWeek(stats) { Text(new).placed(x: 80, y: 414) }
         let days = stats.changes.suffix(28)
         if let first = days.first {

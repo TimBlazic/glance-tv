@@ -28,6 +28,7 @@ final class Dashboard {
     private(set) var hasLimits: Bool
     private(set) var isSending = false
     private(set) var linkFolderProblem: String?
+    private(set) var isRefreshing = false
 
     @ObservationIgnored private let keychain: Keychain
     @ObservationIgnored private let folder: URL
@@ -65,6 +66,7 @@ final class Dashboard {
         x = xAccount.map { XFeed(account: $0, file: xFile) }
         session.snapshot = Snapshot(made: .now)
         session.onOpened = { [weak self] id in self?.markOpened(id) }
+        session.onRefresh = { [weak self] part in await self?.refresh(part) }
         publishChoices()
     }
 
@@ -94,6 +96,25 @@ final class Dashboard {
                 for await _ in NotificationCenter.default.notifications(named: .EKEventStoreChanged).map({ _ in }) { self?.readCalendar() }
             },
         ]
+    }
+
+    /// Reads again without waiting for the next turn. Returns the first thing that went wrong.
+    @discardableResult
+    func refresh(_ part: Refresh) async -> String? {
+        guard !isRefreshing else { return nil }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        guard part == .all else {
+            await readX(isAsked: true)
+            return snapshot.x.problem
+        }
+        calendar.refresh()
+        async let claude: Void = readClaude()
+        async let stripe: Void = readStripe()
+        async let x: Void = readX(isAsked: true)
+        _ = await (claude, stripe, x)
+        readCalendar()
+        return snapshot.earnings.problem ?? snapshot.x.problem ?? snapshot.calendar.problem
     }
 
     private func change(_ edit: (inout Snapshot) -> Void) {
@@ -262,9 +283,9 @@ final class Dashboard {
         change { $0.x = .notConnected }
     }
 
-    private func readX() async {
+    private func readX(isAsked: Bool = false) async {
         guard let feed = x else { return }
-        let stats = await feed.read()
+        let stats = isAsked ? await feed.refresh() : await feed.read()
         guard feed === x else { return }
         change { $0.x = stats }
     }

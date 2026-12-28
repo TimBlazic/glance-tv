@@ -21,6 +21,9 @@ public final class TVSession {
     public var opening: SentLink?
     /// A window shared from the Mac.
     public private(set) var video: IncomingVideo?
+    public private(set) var isRefreshing = false
+    /// How the last refresh went. Goes away after a while.
+    public private(set) var refreshResult: String?
     /// True after pairing, until the first screen has been left.
     public var isNew = false
 
@@ -33,6 +36,7 @@ public final class TVSession {
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var link: Link?
     @ObservationIgnored private var failures = 0
+    @ObservationIgnored private var refreshTimer: Task<Void, Never>?
     @ObservationIgnored private(set) var listener: Listener?
 
     /// Without services it listens but does not announce itself.
@@ -78,6 +82,29 @@ public final class TVSession {
     public func opened(_ sent: SentLink) {
         guard let link else { return }
         Task { try? await link.send(ToMac.opened(sent.id)) }
+    }
+
+    public func refresh(_ part: Refresh) {
+        guard !isRefreshing else { return }
+        guard let link else { return finishRefresh("Your Mac is away") }
+        isRefreshing = true
+        refreshResult = nil
+        refreshTimer?.cancel()
+        refreshTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(45))
+            if !Task.isCancelled { self?.finishRefresh("Your Mac did not answer") }
+        }
+        Task { try? await link.send(ToMac.refresh(part)) }
+    }
+
+    private func finishRefresh(_ result: String) {
+        isRefreshing = false
+        refreshResult = result
+        refreshTimer?.cancel()
+        refreshTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(10))
+            if !Task.isCancelled { self?.refreshResult = nil }
+        }
     }
 
     public func stopVideo() {
@@ -183,6 +210,8 @@ public final class TVSession {
                 video?.show(frame)
             case .videoEnded(let id):
                 if video?.id == id { video = nil }
+            case .refreshed(let problem):
+                if isRefreshing { finishRefresh(problem ?? "Updated") }
             }
         }
         link.close()
@@ -190,6 +219,7 @@ public final class TVSession {
             self.link = nil
             isConnected = false
             video = nil
+            if isRefreshing { finishRefresh("Your Mac is away") }
         }
     }
 }

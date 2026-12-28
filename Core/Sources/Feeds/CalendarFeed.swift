@@ -13,6 +13,9 @@ import EventKit
     /// Shows the system's question the first time.
     public func ask() async -> Bool { (try? await store.requestFullAccessToEvents()) ?? false }
 
+    /// Asks macOS to get new events from the accounts.
+    public func refresh() { store.refreshSourcesIfNecessary() }
+
     public func read(now: Date = .now, calendar: Calendar = .current) -> [CalendarEvent] {
         let start = calendar.startOfDay(for: now), end = calendar.date(byAdding: .day, value: 7, to: start)!
         return store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))

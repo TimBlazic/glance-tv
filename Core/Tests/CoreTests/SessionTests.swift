@@ -129,6 +129,32 @@ import Testing
         #expect(ended == 2 && tv.video == nil)
     }
 
+    @Test func refreshesWhenTheTVAsks() async throws {
+        let key = try #require(PairingKey(bytes: Data(repeating: 1, count: 32)))
+        tvKeys.key = key
+        macKeys.key = key
+        let tv = makeTV(), mac = makeMac(for: tv)
+        tv.refresh(.all)
+        #expect(tv.refreshResult == "Your Mac is away" && !tv.isRefreshing)
+        var asked: [Refresh] = []
+        mac.onRefresh = { part in
+            asked.append(part)
+            try? await Task.sleep(for: .milliseconds(100))
+            return part == .x ? "No internet connection" : nil
+        }
+        tv.start(); mac.start()
+        defer { tv.stop(); mac.stop() }
+        try await wait("connected") { mac.isConnected && tv.isConnected }
+        tv.refresh(.all)
+        tv.refresh(.x)
+        #expect(tv.isRefreshing)
+        try await wait("answered") { !tv.isRefreshing }
+        #expect(tv.refreshResult == "Updated" && asked == [.all])
+        tv.refresh(.x)
+        try await wait("answered again") { !tv.isRefreshing }
+        #expect(tv.refreshResult == "No internet connection" && asked == [.all, .x])
+    }
+
     @Test func wrongCodeIsRefusedAndReplaced() async throws {
         let tv = makeTV(), mac = makeMac(for: tv)
         tv.start(); mac.start()

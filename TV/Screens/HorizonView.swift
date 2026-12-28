@@ -10,6 +10,7 @@ struct HorizonView: View {
     @State private var asksToPair = false
     @FocusState private var focused: String?
     @AppStorage(Background.key) private var background = Background.standard
+    @Environment(\.refresh) private var refresh
     @Environment(\.status) private var status
     @Environment(\.pictureURL) private var pictureURL
 
@@ -70,13 +71,24 @@ struct HorizonView: View {
     }
 
     private var pills: some View {
+        HStack(spacing: 28) {
+            buttons
+            if let result = refresh.result { Text(result).lineLimit(1) }
+        }
+        .frame(width: 1300, height: 64, alignment: .leading)
+    }
+
+    private var buttons: some View {
         HStack(spacing: 14) {
             Button("Change background") { open(.background, "background") }.focused($focused, equals: "background")
             if !snapshot.sent.isEmpty { Button("Sent to your TV") { open(.sent, "sent") }.focused($focused, equals: "sent") }
-            if pairAgain != nil { Button("Pair again") { asksToPair = true }.focused($focused, equals: "pair") }
+            if pairAgain != nil {
+                Button("Pair again") { asksToPair = true }.focused($focused, equals: "pair")
+            } else {
+                RefreshButton(part: .all).focused($focused, equals: "refresh")
+            }
         }
         .buttonStyle(PillButtonStyle(color: .ink.opacity(0.5)))
-        .frame(width: 830, alignment: .leading)
         .focusSection()
     }
 

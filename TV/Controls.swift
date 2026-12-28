@@ -1,9 +1,26 @@
+import Core
 import SwiftUI
 
 extension EnvironmentValues {
     @Entry var goBack: @MainActor @Sendable () -> Void = {}
+    @Entry var refresh = Refreshing()
     /// Set while the Mac is away.
     @Entry var status: String?
+}
+
+struct Refreshing {
+    var isRunning = false
+    var result: String?
+    var start: @MainActor (Refresh) -> Void = { _ in }
+}
+
+struct RefreshButton: View {
+    let part: Refresh
+    @Environment(\.refresh) private var refresh
+
+    var body: some View {
+        Button(refresh.isRunning ? "Refreshing" : "Refresh") { refresh.start(part) }
+    }
 }
 
 extension RectangleCornerRadii {

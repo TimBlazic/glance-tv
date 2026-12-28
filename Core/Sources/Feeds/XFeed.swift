@@ -32,6 +32,8 @@ public actor XFeed {
     private let file: URL
     private let fetch: Fetch
     private var store: Store
+    private var isAsking = false
+    private var lastAnswer: Date?
 
     public init(account: XAccount, file: URL, fetch: @escaping Fetch = HTTP.fetch) {
         self.account = account
@@ -46,6 +48,7 @@ public actor XFeed {
         try await ask(now)
         store.asked = now
         store.problem = nil
+        lastAnswer = now
         save()
         return await read(now: now)
     }
@@ -57,17 +60,27 @@ public actor XFeed {
         return .connected(updated: updated, stats)
     }
 
-    private func askOnce(_ now: Date) async {
+    /// When the person asks. X charges the same profile and post only once per UTC day, so this costs next to nothing.
+    public func refresh(now: Date = .now) async -> Source<XStats> {
+        if !isAsking, lastAnswer.map({ now.timeIntervalSince($0) >= 60 }) ?? true { await askOnce(now, everything: true) }
+        return await read(now: now)
+    }
+
+    private func askOnce(_ now: Date, everything: Bool = false) async {
+        guard !isAsking else { return }
+        isAsking = true
+        defer { isAsking = false }
         let before = store.asked
         // Written down first: a crash must not lead to a second request on the same day.
         store.asked = now
         save()
         do {
-            try await ask(now)
+            try await ask(now, everything: everything)
             store.problem = nil
+            lastAnswer = now
         } catch let error as FeedError {
             // X sent nothing, so nothing was charged and it may try again.
-            if [.offline, Self.noCredits].contains(error) { store.asked = before }
+            if [.offline, Self.noCredits].contains(error) { store.asked = before } else { lastAnswer = now }
             store.problem = error.message
         } catch {
             store.problem = "X could not be read"
@@ -75,9 +88,9 @@ public actor XFeed {
         save()
     }
 
-    private func ask(_ now: Date) async throws {
+    private func ask(_ now: Date, everything: Bool = false) async throws {
         // A second try on the same day needs only the posts.
-        if store.id == nil || !(store.updated.map { Self.utc.isDate($0, inSameDayAs: now) } ?? false) {
+        if everything || store.id == nil || !(store.updated.map { Self.utc.isDate($0, inSameDayAs: now) } ?? false) {
             let found = try await get("users/by/username/\(account.name)", ["user.fields": "public_metrics"])
             guard found.data.exists else { throw FeedError.refused("X does not know @\(account.name)") }
             guard let id = found.data.id.string, id.allSatisfy(\.isNumber), let followers = found.data.public_metrics.followers_count.int else { throw FeedError.refused("X sent something unexpected") }

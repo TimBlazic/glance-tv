@@ -156,6 +156,8 @@ enum Demo {
 /// Opens with -demo. Takes -screen and -data to go straight to one screen in one state. With -busy new data arrives every second.
 struct DemoHome: View {
     @State private var seconds = 0
+    @State private var isRefreshing = false
+    @State private var result: String?
     @State private var snapshot = Demo.named(UserDefaults.standard.string(forKey: "data"))
 
     var body: some View {
@@ -201,6 +203,14 @@ struct DemoHome: View {
             }
         }
         .environment(\.status, "Demo data")
+        .environment(\.refresh, Refreshing(isRunning: isRefreshing, result: result) { _ in
+            isRefreshing = true
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                isRefreshing = false
+                result = "Updated"
+            }
+        })
         .environment(\.pictureURL, Demo.lookup)
     }
 

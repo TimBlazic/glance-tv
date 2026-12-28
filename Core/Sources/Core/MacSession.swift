@@ -31,6 +31,9 @@ public final class MacSession {
     /// Called when the TV or a lost connection ended the shared window.
     @ObservationIgnored public var onVideoEnded: (@MainActor () -> Void)?
 
+    /// Reads the sources again and returns what went wrong, if anything.
+    @ObservationIgnored public var onRefresh: (@MainActor (Refresh) async -> String?)?
+
     @ObservationIgnored private let keys: any KeyStore
     @ObservationIgnored private let find: @MainActor (_ paired: Bool) -> AsyncStream<[FoundTV]>
     @ObservationIgnored private let contents: @Sendable (Photo) async -> Data?
@@ -155,6 +158,9 @@ public final class MacSession {
                     onOpened?(id)
                 case .stopVideo(let id):
                     if video?.id == id { endVideo() }
+                case .refresh(let part):
+                    // Not awaited here, so that other messages still get through.
+                    Task { try? await link.send(ToTV.refreshed(await onRefresh?(part))) }
                 }
             }
             self.link = nil

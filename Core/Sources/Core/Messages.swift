@@ -9,6 +9,8 @@ enum ToTV: Codable, Sendable {
     case videoStarted(UUID)
     case video(VideoFrame)
     case videoEnded(UUID)
+    /// The answer to refresh, with what went wrong, if anything.
+    case refreshed(String?)
 }
 
 enum ToMac: Codable, Sendable {
@@ -17,7 +19,11 @@ enum ToMac: Codable, Sendable {
     case wants([Photo])
     case opened(SentLink.ID)
     case stopVideo(UUID)
+    case refresh(Refresh)
 }
+
+/// What the person asked to be read again.
+public enum Refresh: String, Codable, Sendable { case all, x }
 
 /// The Bonjour names, built from one name in the app's configuration.
 public struct Services: Sendable {

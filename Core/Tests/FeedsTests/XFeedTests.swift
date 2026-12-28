@@ -88,6 +88,31 @@ import Testing
         #expect(server.requests.count == 1)
     }
 
+    @Test func refreshAsksAgainButNotWithinAMinute() async {
+        _ = await feed(server(followers: 100)).read(now: noon)
+        let server = server(followers: 107), feed = feed(server)
+        #expect(await feed.refresh(now: noon + 3_600).value?.followers == 107)
+        #expect(server.requests.count == 2)
+        _ = await feed.refresh(now: noon + 3_630)
+        #expect(server.requests.count == 2)
+        _ = await feed.refresh(now: noon + 3_661)
+        _ = await feed.read(now: noon + 3_700)
+        #expect(server.requests.count == 4)
+    }
+
+    @Test func manyPressesAtOnceAskOnce() async {
+        let server = server(), feed = feed(server)
+        await withTaskGroup { group in for _ in 0..<5 { group.addTask { [noon] in _ = await feed.refresh(now: noon) } } }
+        #expect(server.requests.count == 2)
+    }
+
+    @Test func aFailedRefreshKeepsTheNumbers() async {
+        _ = await feed(server(followers: 100)).read(now: noon)
+        let offline = XFeed(account: account, file: file) { _ in throw FeedError.offline }
+        let source = await offline.refresh(now: noon + 3_600)
+        #expect(source.problem == "No internet connection" && source.value?.followers == 100 && source.updated == noon)
+    }
+
     @Test func anotherAccountStartsOver() async {
         _ = await feed(server()).read(now: noon)
         let other = XFeed(account: XAccount(name: "ben", token: "t")!, file: file) { _ in throw FeedError.offline }

@@ -50,6 +50,8 @@ struct MoreMenu: View {
 
     var body: some View {
         Menu {
+            Button(dashboard.isRefreshing ? "Refreshing" : "Refresh Now") { Task { await dashboard.refresh(.all) } }.disabled(dashboard.isRefreshing)
+            Divider()
             Button("What the TV Shows…") { open(.sources) }
             Button("Vision Board…") { open(.goals) }
             Button("Name and Background…") { open(.look) }

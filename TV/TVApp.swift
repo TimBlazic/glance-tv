@@ -49,6 +49,7 @@ struct TVApp: App {
                 opening: session.opening, opened: { session.opened($0) }
             )
             .environment(\.status, status)
+            .environment(\.refresh, Refreshing(isRunning: session.isRefreshing, result: session.refreshResult) { session.refresh($0) })
             .fullScreenCover(item: Binding(get: { session.video }, set: { if $0 == nil { session.stopVideo() } })) { video in
                 SharedWindowView(video: video) { session.stopVideo() }.ignoresSafeArea()
             }
