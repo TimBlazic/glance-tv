@@ -11,6 +11,8 @@ final class Dashboard {
     struct Choices: Codable {
         var firstName: String?
         var usesClaude = false
+        /// Optional, because choices saved by an older version do not have it.
+        var usesLimits: Bool?
         var usesCalendar = false
         var vision: Vision?
         var background: Photo?
@@ -25,26 +27,28 @@ final class Dashboard {
     private(set) var choices: Choices { didSet { save() } }
     private(set) var hasStripe: Bool
     private(set) var hasX: Bool
-    private(set) var hasLimits: Bool
     private(set) var isSending = false
     private(set) var linkFolderProblem: String?
     private(set) var isRefreshing = false
+    private(set) var planLimits: (updated: Date, meters: [UsageMeter])?
+    /// What keeps the limits from showing up, if the person can do something about it.
+    private(set) var limitsProblem: String?
 
     @ObservationIgnored private let keychain: Keychain
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private let pictures: PictureStore
     @ObservationIgnored private let claude: ClaudeFeed
-    @ObservationIgnored private let limits: ClaudeLimits
+    @ObservationIgnored private let usage: ClaudeUsage
     @ObservationIgnored private let calendar = CalendarFeed()
     @ObservationIgnored private var stripe: StripeFeed?
     @ObservationIgnored private var x: XFeed?
     @ObservationIgnored private var work: [Task<Void, Never>] = []
 
-    init(folder: URL, keychain: Keychain, claude: ClaudeFeed = ClaudeFeed(), limits: ClaudeLimits? = nil) {
+    init(folder: URL, keychain: Keychain, claude: ClaudeFeed = ClaudeFeed(), usage: ClaudeUsage? = nil) {
         self.folder = folder
         self.keychain = keychain
         self.claude = claude
-        self.limits = limits ?? ClaudeLimits(folder: folder)
+        self.usage = usage ?? ClaudeUsage(folder: folder.appending(path: "Empty"))
         let pictures = PictureStore(folder: folder.appending(path: "Pictures"))
         self.pictures = pictures
         session = MacSession(
@@ -61,7 +65,6 @@ final class Dashboard {
         if xAccount == nil { keychain.remove("x") }
         hasStripe = stripeKey != nil
         hasX = xAccount != nil
-        hasLimits = self.limits.isConnected
         stripe = stripeKey.map { StripeFeed(key: $0) }
         x = xAccount.map { XFeed(account: $0, file: xFile) }
         session.snapshot = Snapshot(made: .now)
@@ -87,6 +90,8 @@ final class Dashboard {
         }
         work = [
             every(.seconds(10)) { await $0.readClaude() },
+            // Nobody looks at the limits while the TV is off, so they are read when it comes back.
+            every(.seconds(10)) { if $0.session.isConnected { await $0.readLimits() } },
             every(.seconds(60)) { $0.readCalendar() },
             every(.seconds(5)) { await $0.readLinkFolder() },
             every(.seconds(600)) { await $0.readStripe() },
@@ -109,7 +114,7 @@ final class Dashboard {
             return snapshot.x.problem
         }
         calendar.refresh()
-        async let claude: Void = readClaude()
+        async let claude: Void = readLimits(isAsked: true)
         async let stripe: Void = readStripe()
         async let x: Void = readX(isAsked: true)
         _ = await (claude, stripe, x)
@@ -148,20 +153,35 @@ final class Dashboard {
         await readClaude()
     }
 
-    func connectLimits() throws {
-        try limits.connect()
-        hasLimits = limits.isConnected
+    var hasLimits: Bool { choices.usesLimits ?? false }
+
+    func setLimits(_ isOn: Bool) async {
+        choices.usesLimits = isOn
+        planLimits = nil
+        limitsProblem = nil
+        if isOn { await readLimits(isAsked: true) } else { await readClaude() }
     }
 
-    func disconnectLimits() throws {
-        try limits.disconnect()
-        hasLimits = limits.isConnected
+    func readLimits(isAsked: Bool = false) async {
+        guard hasLimits, let reading = await usage.read(isAsked: isAsked), hasLimits else { return }
+        if case .limits(let meters, let read) = reading { planLimits = (read, meters) }
+        limitsProblem = switch reading {
+        case .signedOut: "Claude Code is not signed in"
+        case .missing: "Claude Code was not found"
+        default: nil
+        }
+        await readClaude()
     }
+
+    /// Connected, but there is no number to show.
+    var isWaitingForLimits: Bool { hasLimits && planLimits?.meters.isEmpty ?? true }
 
     private func readClaude() async {
-        hasLimits = limits.isConnected
         let reading = choices.usesClaude ? await claude.read() : nil
-        let isOn = choices.usesClaude, meters = hasLimits ? limits.read() : nil, now = Date.now
+        let isOn = choices.usesClaude, now = Date.now
+        planLimits?.meters.removeAll { $0.resets.map { $0 <= now } ?? false }
+        let meters = hasLimits ? planLimits : nil, isWaiting = isWaitingForLimits
+        let problem = limitsProblem.map { "\($0) on your Mac" } ?? "Waiting for your Claude limits"
         change {
             if isOn, let reading {
                 // The time alone is not worth a message every ten seconds.
@@ -174,7 +194,9 @@ final class Dashboard {
             if isOn || hasLimits {
                 let usage = Usage(meters: meters?.meters ?? [], projects: reading?.projects ?? [])
                 // Limits are as old as the last answer from Claude Code. Without them only the shares count, and those are fresh.
-                if let updated = meters?.updated {
+                if isWaiting {
+                    if $0.usage.value != usage || $0.usage.problem != problem { $0.usage = .failing(problem, updated: now, usage) }
+                } else if let updated = meters?.updated {
                     $0.usage = .connected(updated: updated, usage)
                 } else if $0.usage.value != usage || now.timeIntervalSince($0.usage.updated ?? .distantPast) > 60 {
                     $0.usage = .connected(updated: now, usage)

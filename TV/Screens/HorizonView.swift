@@ -155,7 +155,7 @@ struct HorizonView: View {
     private var usage: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("AI usage")
-            if let meters = snapshot.usage.value?.meters, !meters.isEmpty {
+            if let meters = snapshot.usage.value?.meters(now: now), !meters.isEmpty {
                 HStack(alignment: .top, spacing: 29) {
                     ForEach(meters.prefix(3)) { meter in
                         VStack(alignment: .leading, spacing: 4) {

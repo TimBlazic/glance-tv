@@ -17,7 +17,10 @@ struct SourcesPage: View {
                         Text("Not found on this Mac").opacity(0.64)
                     }
                 }
-                row("Claude limits", "How much of your plan is used", isOn: dashboard.hasLimits, problem: nil) { open(.limits, dashboard.hasLimits) }
+                row(
+                    "Claude limits", dashboard.isWaitingForLimits && dashboard.limitsProblem != nil ? "Click Change to see what is missing" : "How much of your plan is used",
+                    isOn: dashboard.hasLimits, problem: dashboard.isWaitingForLimits ? "Waiting for data" : nil
+                ) { open(.limits, dashboard.hasLimits) }
                 row("Stripe", "MRR and earnings", isOn: dashboard.hasStripe, problem: shown.earnings.problem) { open(.stripe, dashboard.hasStripe) }
                 row("Calendar", "This week, from Apple and Google", isOn: dashboard.choices.usesCalendar, problem: shown.calendar.problem) {
                     if dashboard.isCalendarRefused && !dashboard.choices.usesCalendar {
@@ -99,28 +102,35 @@ private struct Step<Content: View>: View {
 
 struct LimitsPage: View {
     let dashboard: Dashboard
-    @State private var problem: String?
+    @State private var isBusy = false
+
+    private var status: String {
+        if let limits = dashboard.planLimits, !limits.meters.isEmpty { return "Last read \(limits.updated.formatted(.relative(presentation: .named)))." }
+        return dashboard.limitsProblem.map { "\($0). Do step 1, then click Check again." } ?? "Waiting for the first numbers."
+    }
 
     var body: some View {
-        Page(title: "CLAUDE LIMITS", text: "Claude Code tells your plan limits only to its status line.") {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Connect changes one entry, statusLine, in ~/.claude/settings.json. A small script there keeps a copy of the limits on this Mac and then runs the status line you have now, so it looks the same as before.")
-                Text("Disconnect puts back the entry that was there. The numbers show up after the next answer from Claude Code in a terminal.")
-                if let problem { Text(problem).foregroundStyle(Color.peach) }
+        Page(title: "CLAUDE LIMITS", text: "See how much of your Claude plan is used.") {
+            VStack(alignment: .leading, spacing: 9) {
+                Step(1) { Text("Open Terminal and run **claude auth login**. The Claude desktop app has a sign-in of its own, so do this once even if you use only the app.").textSelection(.enabled) }
+                Step(2) { Text("Click **Connect**. Every ten minutes this app asks Claude Code for its usage report, which takes nothing from your plan.") }
+                if dashboard.hasLimits { Text(status).padding(.top, 6) }
             }
             .padding(.top, 24)
         } footer: {
             Button("Back") { dashboard.page = .sources }.buttonStyle(Pill())
             Spacer()
-            Button(dashboard.hasLimits ? "Disconnect" : "Connect") {
-                do {
-                    if dashboard.hasLimits { try dashboard.disconnectLimits() } else { try dashboard.connectLimits() }
-                    dashboard.page = .sources
-                } catch {
-                    problem = "The settings of Claude Code could not be read, so nothing was changed."
-                }
-            }
-            .buttonStyle(Pill(isMain: true))
+            if dashboard.hasLimits { Button(isBusy ? "Checking" : "Check again") { change { await dashboard.readLimits(isAsked: true) } }.buttonStyle(Pill()).disabled(isBusy) }
+            Button(dashboard.hasLimits ? "Disconnect" : "Connect") { change { await dashboard.setLimits(!dashboard.hasLimits) } }
+                .buttonStyle(Pill(isMain: true)).disabled(isBusy)
+        }
+    }
+
+    private func change(_ work: @escaping () async -> Void) {
+        Task {
+            isBusy = true
+            await work()
+            isBusy = false
         }
     }
 }

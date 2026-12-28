@@ -145,7 +145,7 @@ enum Demo {
 
     static func empty(now: Date = .now) -> Snapshot {
         Snapshot(
-            made: now, firstName: "Demo", agents: .connected(updated: now, Agents(questions: [])), usage: .connected(updated: now, Usage(meters: [])),
+            made: now, firstName: "Demo", agents: .connected(updated: now, Agents(questions: [])), usage: .failing("Claude Code is not signed in on your Mac", updated: now, Usage(meters: [])),
             earnings: .connected(updated: now, Earnings(periods: [.init(kind: .month, start: now, total: [], before: [], bars: [0])], recurring: [], subscribers: 0, latest: [])),
             x: .connected(updated: now, XStats(name: "Demo", handle: "demo", followers: 12)), calendar: .connected(updated: now, []),
             vision: .connected(updated: now, Vision(year: 2027, goals: []))

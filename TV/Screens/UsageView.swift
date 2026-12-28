@@ -7,12 +7,17 @@ struct UsageView: View {
     @FocusState private var focused: String?
 
     var body: some View {
-        let tools = Array((source.value?.tools ?? []).prefix(2))
+        let usage = source.value.map { value in
+            var value = value
+            value.meters = value.meters(now: now)
+            return value
+        }
+        let tools = Array((usage?.tools ?? []).prefix(2))
         ZStack(alignment: .topLeading) {
             PhotoHeader(landscape: .scandinavia, top: 504, height: 522)
             PixelText("AI USAGE", size: 130, glows: true).placed(x: 292, y: 64)
-            Clock(now: now, note: source.note(now: now))
-            if let usage = source.value {
+            Clock(now: now, note: tools.isEmpty ? nil : source.note(now: now))
+            if let usage {
                 HStack(spacing: 36) {
                     ForEach(Array(tools.enumerated()), id: \.element) { index, tool in
                         card(usage, tool, index == 0 ? .paper : .blue, index == 0 ? .ink : .paper).focused($focused, equals: tool)
@@ -21,7 +26,7 @@ struct UsageView: View {
                 .placed(x: 80, y: 250)
                 .focusSection()
                 if tools.isEmpty {
-                    Message(title: "No limits yet", detail: "Connect Claude's limits in \(Bundle.main.appName) on your Mac. They show up after Claude Code runs once.")
+                    Message(title: source.problem ?? "No limits yet", detail: "Open Claude limits in \(Bundle.main.appName) on your Mac to see what to do.")
                         .placed(x: 80, y: 284, width: 920)
                 }
                 shares(usage.projects).placed(x: tools.count < 2 ? 1080 : 1390, y: 284, width: tools.count < 2 ? 760 : 450)

@@ -71,6 +71,11 @@ extension [CalendarEvent] {
     }
 }
 
+extension Usage {
+    /// Without limits that have started over since they were read.
+    func meters(now: Date) -> [UsageMeter] { meters.filter { $0.resets.map { $0 > now } ?? true } }
+}
+
 extension [Money] {
     var main: String { first?.formatted() ?? "0" }
     var others: String? { count > 1 ? "and " + dropFirst().map { $0.formatted() }.joined(separator: ", ") : nil }

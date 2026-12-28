@@ -83,7 +83,7 @@ struct NotConnected<Value: Codable & Equatable & Sendable>: View {
     var empty = ""
 
     var body: some View {
-        Text(source.value == nil ? source.problem ?? "Not connected" : empty).opacity(0.64)
+        Text(source.problem ?? (source.value == nil ? "Not connected" : empty)).opacity(0.64)
     }
 }
 
