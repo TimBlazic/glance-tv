@@ -207,6 +207,20 @@ import XCTest
     func testUsage() { check("usage") }
     func testVision() { check("vision") }
     func testBackground() { check("background", from: ["normal"]) }
+
+    /// A picture that is no longer in the app, or a photo that is not there, gives way to the first one.
+    func testSavedBackgroundThatIsGone() {
+        for saved in ["earth", "emerald-lake", "own"] {
+            launch("home", "normal", ["-background", saved])
+            XCTAssert(label.hasPrefix("Agents need you"), "\(saved): \(label) has focus")
+            launch("background", "normal", ["-background", saved])
+            XCTAssertEqual(label, saved == "own" ? "Your own photo, Send it from your Mac" : "General")
+            XCTAssert(app.staticTexts[saved == "own" ? "Your own photo" : "General"].exists, saved)
+        }
+        launch("background", "normal", ["-background", "own", "-own", "YES"])
+        XCTAssertEqual(label, "Your own photo")
+        XCTAssert(app.buttons["In use"].exists)
+    }
     func testSent() { check("sent") }
     func testMusic() { check("music", from: ["normal"]) }
 
