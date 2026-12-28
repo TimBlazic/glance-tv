@@ -17,6 +17,10 @@ public final class TVSession {
     /// Changes when a picture arrives, so that views look for its file again.
     public private(set) var picturesReceived = 0
     public let pictures: PictureStore
+    /// Sent from the Mac to be shown right away.
+    public var opening: SentLink?
+    /// True after pairing, until the first screen has been left.
+    public var isNew = false
 
     static let codeLifetime: TimeInterval = 5 * 60
 
@@ -68,11 +72,18 @@ public final class TVSession {
         start()
     }
 
+    public func opened(_ sent: SentLink) {
+        guard let link else { return }
+        Task { try? await link.send(ToMac.opened(sent.id)) }
+    }
+
     private func forget() {
         keys.remove()
         cache.clear()
         pictures.removeAll(except: [])
         snapshot = nil
+        opening = nil
+        isNew = false
         phase = .joining
     }
 
@@ -104,6 +115,7 @@ public final class TVSession {
                 try keys.save(key)
                 failures = 0
                 phase = .joining
+                isNew = true
                 return
             } catch {
                 if Task.isCancelled { return }
@@ -152,6 +164,8 @@ public final class TVSession {
             case .picture(let picture, let contents):
                 guard snapshot?.pictures.contains(picture) == true else { continue }
                 if (try? pictures.save(contents, as: picture)) != nil { picturesReceived += 1 }
+            case .open(let sent):
+                if sent.target.hasValidID { opening = sent }
             }
         }
         link.close()

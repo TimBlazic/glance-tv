@@ -14,20 +14,37 @@ extension Date {
         let days = Calendar.current.dateComponents([.day], from: Calendar.current.startOfDay(for: now), to: Calendar.current.startOfDay(for: self)).day
         return switch days {
         case 0: "Today"
-        case 1: "Tomorrow"
         default: formatted(.dateTime.weekday(.abbreviated).locale(.app))
         }
     }
 
     func ago(now: Date) -> String {
-        let minutes = max(0, Int(now.timeIntervalSince(self) / 60))
+        now.timeIntervalSince(self) < 60 ? "just now" : "\(length(now: now)) ago"
+    }
+
+    func length(now: Date) -> String {
+        let minutes = max(1, Int(now.timeIntervalSince(self) / 60))
         return switch minutes {
-        case 0: "just now"
-        case ..<60: "\(minutes) min ago"
-        case ..<1440: "\(minutes / 60) h ago"
-        default: "\(minutes / 1440) d ago"
+        case ..<60: "\(minutes) min"
+        case ..<1440: "\(minutes / 60) h"
+        default: "\(minutes / 1440) d"
         }
     }
+
+    func countdown(now: Date) -> String {
+        let minutes = max(1, Int((timeIntervalSince(now) / 60).rounded(.up)))
+        func part(_ count: Int, _ unit: String) -> String? { count == 0 ? nil : "\(count) \(unit)\(count == 1 ? "" : "s")" }
+        return "In " + [part(minutes / 60, "hour"), part(minutes % 60, "minute")].compactMap(\.self).joined(separator: " and ")
+    }
+
+    func recentDay(now: Date) -> String {
+        if Calendar.current.isDate(self, inSameDayAs: now) { return "Today" }
+        let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now)!
+        if Calendar.current.isDate(self, inSameDayAs: yesterday) { return "Yesterday" }
+        return now.timeIntervalSince(self) < 6 * 86_400 ? dayName : dayAndMonth
+    }
+
+    var dayAndMonth: String { formatted(.dateTime.day().month(.wide).locale(.app)) }
 }
 
 extension Int {
@@ -43,7 +60,14 @@ extension [CalendarEvent] {
     func thisWeek(now: Date) -> [CalendarEvent] {
         let today = Calendar.current.startOfDay(for: now)
         let end = Calendar.current.date(byAdding: .day, value: 7, to: today)!
-        return filter { $0.start < end && ($0.isAllDay ? $0.start >= today : $0.start >= now) }.sorted { $0.start < $1.start }
+        return filter { $0.start < end && ($0.isAllDay ? $0.end > today : $0.end > now) }.sorted { $0.start < $1.start }
+    }
+
+    /// Events that touch the day, also the ones that began before it.
+    func on(_ day: Date) -> [CalendarEvent] {
+        let start = Calendar.current.startOfDay(for: day), end = Calendar.current.date(byAdding: .day, value: 1, to: start)!
+        return filter { $0.start < end && ($0.end > start || $0.start == start) }
+            .sorted { ($0.isAllDay ? 0 : 1, $0.start) < ($1.isAllDay ? 0 : 1, $1.start) }
     }
 }
 

@@ -4,10 +4,10 @@ import Testing
 
 @Suite struct SnapshotTests {
     @Test func currenciesAreNeverAddedTogether() {
-        let earnings = Earnings(month: [
+        let sums = Money.totals([
             Money(minorUnits: 100_00, currency: "eur"), Money(minorUnits: 50_00, currency: "USD"), Money(minorUnits: 20_50, currency: "EUR"),
-        ], recurring: [])
-        #expect(earnings.month == [Money(minorUnits: 120_50, currency: "EUR"), Money(minorUnits: 50_00, currency: "USD")])
+        ])
+        #expect(sums == [Money(minorUnits: 120_50, currency: "EUR"), Money(minorUnits: 50_00, currency: "USD")])
     }
 
     @Test func moneyFollowsItsCurrency() {
@@ -19,7 +19,7 @@ import Testing
     @Test func newFollowersNeedAWeekOfHistory() {
         let now = Date(timeIntervalSinceReferenceDate: 800_000_000), day: TimeInterval = 86_400
         func stats(_ ages: Double...) -> XStats {
-            XStats(followers: 120, days: ages.map { .init(date: now - $0 * day, followers: 100 - Int($0)) })
+            XStats(name: "Ana", handle: "ana", followers: 120, days: ages.map { .init(date: now - $0 * day, followers: 100 - Int($0)) })
         }
         #expect(stats().newThisWeek(now: now) == nil)
         #expect(stats(3, 1).newThisWeek(now: now) == nil)
@@ -31,16 +31,17 @@ import Testing
         func post(_ id: String, age: Double, views: Int) -> XStats.Post {
             .init(id: id, text: "", date: Date(timeIntervalSinceReferenceDate: -age), views: views, likes: 0, reposts: 0, replies: 0)
         }
-        let stats = XStats(followers: 1, posts: [post("old", age: 2, views: 50), post("new", age: 1, views: 10), post("oldest", age: 3, views: 90)])
+        let stats = XStats(name: "Ana", handle: "ana", followers: 1, posts: [post("old", age: 2, views: 50), post("new", age: 1, views: 10), post("oldest", age: 3, views: 90)])
         #expect(stats.latestPosts.map(\.id) == ["new", "old", "oldest"])
-        #expect(stats.bestPosts.map(\.id) == ["oldest", "old", "new"])
+        #expect(stats.bestPosts(since: .distantPast).map(\.id) == ["oldest", "old", "new"])
+        #expect(stats.bestPosts(since: Date(timeIntervalSinceReferenceDate: -2)).map(\.id) == ["old", "new"])
     }
 
     @Test func snapshotSurvivesEncoding() throws {
         let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
         let snapshot = Snapshot(
             made: now,
-            agents: .connected(updated: now, Agents(questions: [.init(id: "1", text: "Ready?", project: "shop", tool: "Claude", asked: now)], working: 2)),
+            agents: .connected(updated: now, Agents(questions: [.init(id: "1", text: "Ready?", project: "shop", tool: "Claude", asked: now)])),
             calendar: .connected(updated: now, [CalendarEvent(id: "1", title: "Lunch", start: now, origin: .apple)])
         )
         let decoded = try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(snapshot))
@@ -69,5 +70,23 @@ import Testing
         #expect(store.missing(from: [picture]).isEmpty)
         #expect(store.missing(from: [Photo(id: "../../secret")]).isEmpty)
         #expect(store.url(for: Photo(id: "../../secret")) == nil)
+    }
+
+    @Test func readsOnlyLinksItCanPlay() {
+        #expect(SentLink.Target("https://www.youtube.com/watch?v=abc_DEF-123&t=4") == .video("abc_DEF-123"))
+        #expect(SentLink.Target(" https://youtu.be/abc?si=x ") == .video("abc"))
+        #expect(SentLink.Target("https://youtube.com/shorts/abc") == .video("abc"))
+        #expect(SentLink.Target("https://music.apple.com/si/album/name/123?i=456") == .song("456"))
+        #expect(SentLink.Target("https://music.apple.com/si/album/name/123") == .album("123"))
+        #expect(SentLink.Target("https://music.apple.com/us/playlist/name/pl.u-abc") == .playlist("pl.u-abc"))
+        for bad in ["", "abc", "https://example.com/watch?v=abc", "file:///etc/passwd", "https://youtu.be/a%2F..%2Fb", "https://youtube.com/watch"] {
+            #expect(SentLink.Target(bad) == nil, "\(bad)")
+        }
+    }
+
+    @Test func aFailedReadKeepsWhatWasThere() {
+        let source = Source<Int>.connected(updated: .distantPast, 4).failed("No answer")
+        #expect(source.value == 4 && source.updated == .distantPast && source.problem == "No answer")
+        #expect(source.failed("Again").value == 4)
     }
 }

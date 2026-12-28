@@ -3,33 +3,56 @@ import Foundation
 public enum Source<Value: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
     case notConnected
     case connected(updated: Date, Value)
+    /// Connected before, but the last read did not work. Keeps what was read last.
+    case failing(String, updated: Date?, Value?)
 
     public var value: Value? {
-        if case .connected(_, let value) = self { value } else { nil }
+        switch self {
+        case .notConnected: nil
+        case .connected(_, let value): value
+        case .failing(_, _, let value): value
+        }
     }
+
+    public var updated: Date? {
+        switch self {
+        case .notConnected: nil
+        case .connected(let updated, _): updated
+        case .failing(_, let updated, _): updated
+        }
+    }
+
+    public var problem: String? {
+        if case .failing(let problem, _, _) = self { problem } else { nil }
+    }
+
+    public func failed(_ problem: String) -> Source { .failing(problem, updated: updated, value) }
 }
 
 public struct Snapshot: Codable, Equatable, Sendable {
     public var made: Date
     public var firstName: String?
     public var agents: Source<Agents>
-    public var usage: Source<[UsageMeter]>
+    public var usage: Source<Usage>
     public var earnings: Source<Earnings>
     public var x: Source<XStats>
     public var calendar: Source<[CalendarEvent]>
-    public var vision: Source<[Photo]>
-    public var background: Source<Photo>
+    public var vision: Source<Vision>
+    /// The person's own background, chosen on the Mac.
+    public var ownBackground: Photo?
+    public var sent: [SentLink]
 
     public init(
         made: Date,
         firstName: String? = nil,
         agents: Source<Agents> = .notConnected,
-        usage: Source<[UsageMeter]> = .notConnected,
+        usage: Source<Usage> = .notConnected,
         earnings: Source<Earnings> = .notConnected,
         x: Source<XStats> = .notConnected,
         calendar: Source<[CalendarEvent]> = .notConnected,
-        vision: Source<[Photo]> = .notConnected,
-        background: Source<Photo> = .notConnected
+        vision: Source<Vision> = .notConnected,
+        ownBackground: Photo? = nil,
+        sent: [SentLink] = []
     ) {
         self.made = made
         self.firstName = firstName
@@ -39,63 +62,123 @@ public struct Snapshot: Codable, Equatable, Sendable {
         self.x = x
         self.calendar = calendar
         self.vision = vision
-        self.background = background
+        self.ownBackground = ownBackground
+        self.sent = sent
     }
 
     public var pictures: [Photo] {
-        (vision.value ?? []) + [background.value].compactMap(\.self)
+        (vision.value?.goals ?? []).map(\.picture) + [ownBackground].compactMap(\.self) + sent.compactMap(\.picture)
     }
 }
 
 public struct Agents: Codable, Equatable, Sendable {
+    public struct Step: Codable, Equatable, Sendable {
+        public var time: Date
+        public var text: String
+
+        public init(time: Date, text: String) {
+            self.time = time
+            self.text = text
+        }
+    }
+
     public struct Question: Codable, Equatable, Identifiable, Sendable {
         public var id: String
         public var text: String
+        public var context: String?
         public var project: String
         public var tool: String
         public var asked: Date
+        public var steps: [Step]
+        /// True when the agent only went quiet, so nobody knows that it is waiting.
+        public var isGuess: Bool
 
-        public init(id: String, text: String, project: String, tool: String, asked: Date) {
+        public init(id: String, text: String, context: String? = nil, project: String, tool: String, asked: Date, steps: [Step] = [], isGuess: Bool = false) {
             self.id = id
             self.text = text
+            self.context = context
             self.project = project
             self.tool = tool
             self.asked = asked
+            self.steps = steps
+            self.isGuess = isGuess
+        }
+    }
+
+    public struct Job: Codable, Equatable, Identifiable, Sendable {
+        public var id: String
+        public var project: String
+        public var text: String
+        /// When it started, or when it finished for a finished one.
+        public var time: Date
+
+        public init(id: String, project: String, text: String, time: Date) {
+            self.id = id
+            self.project = project
+            self.text = text
+            self.time = time
         }
     }
 
     public var questions: [Question]
-    public var working: Int
+    public var running: [Job]
+    public var finished: [Job]
 
-    public init(questions: [Question], working: Int) {
+    public init(questions: [Question], running: [Job] = [], finished: [Job] = []) {
         self.questions = questions
-        self.working = working
+        self.running = running
+        self.finished = finished
+    }
+}
+
+public struct Usage: Codable, Equatable, Sendable {
+    public struct Share: Codable, Equatable, Identifiable, Sendable {
+        public var project: String
+        public var tool: String
+        public var percent: Int
+        public var id: String { project }
+
+        public init(project: String, tool: String, percent: Int) {
+            self.project = project
+            self.tool = tool
+            self.percent = percent
+        }
+    }
+
+    public var meters: [UsageMeter]
+    public var projects: [Share]
+
+    public init(meters: [UsageMeter], projects: [Share] = []) {
+        self.meters = meters
+        self.projects = projects
+    }
+
+    public var tools: [String] {
+        meters.reduce(into: []) { if !$0.contains($1.tool) { $0.append($1.tool) } }
+    }
+
+    public func meter(_ tool: String, _ window: UsageMeter.Window) -> UsageMeter? {
+        meters.first { $0.tool == tool && $0.window == window }
     }
 }
 
 public struct UsageMeter: Codable, Equatable, Identifiable, Sendable {
-    public var id: String
-    public var name: String
+    public enum Window: String, Codable, Sendable { case fiveHours, week }
+
+    public var tool: String
+    public var window: Window
     public var percent: Int
     public var resets: Date?
 
-    public init(id: String, name: String, percent: Int, resets: Date? = nil) {
-        self.id = id
-        self.name = name
-        self.percent = percent
+    public init(tool: String, window: Window, percent: Int, resets: Date? = nil) {
+        self.tool = tool
+        self.window = window
+        self.percent = min(100, max(0, percent))
         self.resets = resets
     }
-}
 
-public struct Earnings: Codable, Equatable, Sendable {
-    /// One amount per currency.
-    public var month: [Money]
-    public var recurring: [Money]
-
-    public init(month: [Money], recurring: [Money]) {
-        self.month = Money.totals(month)
-        self.recurring = Money.totals(recurring)
-    }
+    public var id: String { "\(tool) \(window.rawValue)" }
+    public var name: String { window == .week ? tool : "\(tool) 5h" }
 }
 
 public struct XStats: Codable, Equatable, Sendable {
@@ -129,19 +212,26 @@ public struct XStats: Codable, Equatable, Sendable {
         }
     }
 
+    public var name: String
+    public var handle: String
     public var followers: Int
     /// One count per day, oldest first.
     public var days: [Day]
     public var posts: [Post]
 
-    public init(followers: Int, days: [Day] = [], posts: [Post] = []) {
+    public init(name: String, handle: String, followers: Int, days: [Day] = [], posts: [Post] = []) {
+        self.name = name
+        self.handle = handle
         self.followers = followers
         self.days = days
         self.posts = posts
     }
 
     public var latestPosts: [Post] { posts.sorted { $0.date > $1.date } }
-    public var bestPosts: [Post] { posts.sorted { ($0.views, $0.likes) > ($1.views, $1.likes) } }
+
+    public func bestPosts(since start: Date) -> [Post] {
+        posts.filter { $0.date >= start }.sorted { ($0.views, $0.likes) > ($1.views, $1.likes) }
+    }
 
     /// Nil until there is a count from about a week ago to compare with.
     public func newThisWeek(now: Date) -> Int? {
@@ -150,22 +240,58 @@ public struct XStats: Codable, Equatable, Sendable {
               now.timeIntervalSince(start.date) < 2 * week else { return nil }
         return followers - start.followers
     }
+
+    /// The change from each stored day to the next.
+    public var changes: [(date: Date, new: Int)] {
+        zip(days, days.dropFirst()).map { ($1.date, $1.followers - $0.followers) }
+    }
 }
 
 public struct CalendarEvent: Codable, Equatable, Identifiable, Sendable {
-    public enum Origin: String, Codable, Sendable { case google, apple }
+    public enum Origin: String, Codable, Sendable { case google, apple, other }
 
     public var id: String
     public var title: String
     public var start: Date
+    public var end: Date
     public var isAllDay: Bool
     public var origin: Origin
 
-    public init(id: String, title: String, start: Date, isAllDay: Bool = false, origin: Origin) {
+    public init(id: String, title: String, start: Date, end: Date? = nil, isAllDay: Bool = false, origin: Origin) {
         self.id = id
         self.title = title
         self.start = start
+        self.end = max(start, end ?? start)
         self.isAllDay = isAllDay
         self.origin = origin
+    }
+}
+
+public struct Vision: Codable, Equatable, Sendable {
+    public struct Goal: Codable, Equatable, Identifiable, Sendable {
+        public var id: UUID
+        public var picture: Photo
+        public var title: String
+        public var note: String
+        public var done: Int
+        /// Zero when the goal has no steps to count.
+        public var total: Int
+
+        public init(id: UUID = UUID(), picture: Photo, title: String = "", note: String = "", done: Int = 0, total: Int = 0) {
+            self.id = id
+            self.picture = picture
+            self.title = title
+            self.note = note
+            self.done = done
+            self.total = total
+        }
+    }
+
+    public var year: Int
+    public var goals: [Goal]
+
+    public init(year: Int, goals: [Goal]) {
+        self.year = year
+        self.goals = goals
     }
 }

@@ -23,6 +23,9 @@ public final class MacSession {
         didSet { if snapshot != oldValue { push() } }
     }
 
+    /// Called when something sent to the TV was opened there.
+    @ObservationIgnored public var onOpened: (@MainActor (SentLink.ID) -> Void)?
+
     @ObservationIgnored private let keys: any KeyStore
     @ObservationIgnored private let find: @MainActor (_ paired: Bool) -> AsyncStream<[FoundTV]>
     @ObservationIgnored private let contents: @Sendable (Photo) async -> Data?
@@ -94,6 +97,12 @@ public final class MacSession {
         link?.close()
     }
 
+    /// False when the TV is not there to show it.
+    public func open(_ sent: SentLink) async -> Bool {
+        guard let link else { return false }
+        return (try? await link.send(ToTV.open(sent))) != nil
+    }
+
     private func connect() async {
         guard isPaired, let key = keys.load() else { return }
         for tv in pairedTVs {
@@ -103,9 +112,14 @@ public final class MacSession {
             self.link = link
             isConnected = true
             push()
-            while case .wants(let pictures) = try? await link.receive(ToMac.self, limit: ToMac.limit) {
-                for picture in pictures where snapshot?.pictures.contains(picture) == true {
-                    if let data = await contents(picture) { try? await link.send(ToTV.picture(picture, data)) }
+            while let message = try? await link.receive(ToMac.self, limit: ToMac.limit) {
+                switch message {
+                case .wants(let pictures):
+                    for picture in pictures where snapshot?.pictures.contains(picture) == true {
+                        if let data = await contents(picture) { try? await link.send(ToTV.picture(picture, data)) }
+                    }
+                case .opened(let id):
+                    onOpened?(id)
                 }
             }
             self.link = nil

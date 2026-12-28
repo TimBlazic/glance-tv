@@ -4,44 +4,156 @@ import SwiftUI
 
 /// Made-up content for previews and the simulator. Release builds leave this folder out.
 enum Demo {
-    static let pictures = (1...4).map { Photo(id: "vision-\($0)") }
-    static let lookup = PictureLookup { Bundle.main.url(forResource: $0.id, withExtension: "jpg") }
+    static let lookup = PictureLookup { Landscape(rawValue: $0.id)?.url }
 
     static func snapshot(now: Date = .now) -> Snapshot {
-        func at(_ day: Int, _ hour: Int) -> Date {
-            let start = Calendar.current.startOfDay(for: now)
-            return Calendar.current.date(byAdding: DateComponents(day: day, hour: hour), to: start)!
+        func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
+            Calendar.current.date(byAdding: DateComponents(day: day, hour: hour, minute: minute), to: Calendar.current.startOfDay(for: now))!
         }
+        func euros(_ amount: Int) -> Money { Money(minorUnits: amount * 100, currency: "EUR") }
+        func ago(_ minutes: Double) -> Date { now - minutes * 60 }
+        let new = [3, 1, 4, 2, 0, 5, 3, 2, 6, 4, 1, 3, 2, 7, 4, 2, 3, 1, 5, 2, 4, 3, 4, 2, 6, 5, 11, 7]
+        var followers = 2_431 - new.reduce(0, +)
+        let days = [XStats.Day(date: at(-28, 9), followers: followers)] + new.enumerated().map { index, count in
+            followers += count
+            return XStats.Day(date: at(index - 27, 9), followers: followers)
+        }
+        func post(_ text: String, _ day: Int, _ views: Int, _ likes: Int, _ replies: Int) -> XStats.Post {
+            .init(id: text, text: text, date: at(day, 9), views: views, likes: likes, reposts: 0, replies: replies)
+        }
+        let month = [150, 0, 90, 240, 60, 0, 310, 120, 180, 0, 75, 205, 0, 60, 420, 150, 30, 0, 240, 180, 95, 0, 330, 60, 0, 45, 640, 530, 0, 0, 0]
+        let today = Calendar.current.component(.day, from: now)
+        func start(_ unit: Calendar.Component) -> Date { Calendar.current.dateInterval(of: unit, for: now)!.start }
+        func cents(_ values: [Int]) -> [Int] { values.map { $0 * 100 } }
         return Snapshot(
             made: now,
             firstName: "Demo",
-            agents: .connected(updated: now, Agents(questions: [
-                .init(id: "1", text: "Can I run the database migration on staging?", project: "shop", tool: "Claude", asked: now - 12 * 60),
-                .init(id: "2", text: "Which of the two headers should I keep?", project: "website", tool: "Grok Bot", asked: now - 41 * 60),
-            ], working: 3)),
-            usage: .connected(updated: now, [
-                UsageMeter(id: "1", name: "Claude 5h", percent: 48), UsageMeter(id: "2", name: "Claude", percent: 71), UsageMeter(id: "3", name: "Grok Bot", percent: 22),
-            ]),
-            earnings: .connected(updated: now, Earnings(month: [Money(minorUnits: 4_210_00, currency: "EUR")], recurring: [Money(minorUnits: 1_860_00, currency: "EUR")])),
-            x: .connected(updated: now, XStats(followers: 1_284, days: [.init(date: at(-7, 0), followers: 1_246)])),
+            agents: .connected(updated: now, Agents(
+                questions: [
+                    .init(
+                        id: "1", text: "Should I move the last two customers to the new checkout?",
+                        context: "Everyone else is already on it and no payment has failed since Friday. After the move I can delete the old checkout.",
+                        project: "shop", tool: "Claude", asked: ago(12),
+                        steps: [.init(time: ago(22), text: "Moved 41 customers"), .init(time: ago(17), text: "Checked every payment since Friday"), .init(time: ago(12), text: "Stopped to ask you")]
+                    ),
+                    .init(id: "2", text: "The landing page is ready. Publish it?", project: "website", tool: "Claude", asked: ago(40)),
+                ],
+                running: [
+                    .init(id: "3", project: "mobile app", text: "Running the tests", time: ago(6)),
+                    .init(id: "4", project: "docs", text: "Rewriting the pricing page", time: ago(18)),
+                    .init(id: "5", project: "tv", text: "Drawing icons", time: ago(31)),
+                ],
+                finished: [
+                    .init(id: "6", project: "invoices", text: "The invoices are ready", time: ago(68)),
+                    .init(id: "7", project: "shop", text: "Fixed the discount code", time: ago(100)),
+                ]
+            )),
+            usage: .connected(updated: now, Usage(
+                meters: [
+                    UsageMeter(tool: "Claude", window: .fiveHours, percent: 61, resets: now + 8_400),
+                    UsageMeter(tool: "Claude", window: .week, percent: 48, resets: at(3, 9)),
+                    UsageMeter(tool: "Grok Bot", window: .week, percent: 22, resets: at(5, 9)),
+                ],
+                projects: [("shop", 38), ("mobile app", 24), ("website", 19), ("docs", 12), ("invoices", 7)].map { .init(project: $0.0, tool: "Claude", percent: $0.1) }
+            )),
+            earnings: .connected(updated: now, Earnings(
+                periods: [
+                    .init(kind: .week, start: at(-6, 0), total: [euros(1_605)], before: [euros(1_115)], bars: cents([0, 330, 60, 0, 45, 640, 530])),
+                    .init(kind: .month, start: start(.month), total: [euros(month.prefix(today).reduce(0, +))], before: [euros(3_740)], bars: cents(month)),
+                    .init(kind: .quarter, start: at(-90, 0), total: [euros(11_075)], before: [euros(7_975)], bars: cents([620, 710, 840, 690, 780, 740, 810, 760, 910, 850, 640, 1_115, 1_610])),
+                    .init(kind: .year, start: start(.year), total: [euros(29_170)], before: [euros(17_790)], bars: cents([1_240, 1_480, 1_390, 1_760, 2_050, 2_210, 2_600, 2_480, 2_890, 3_120, 3_740, 4_210])),
+                ],
+                recurring: [euros(1_860)], subscribers: 62,
+                latest: [(20.0, 500), (100, 30), (1_300, 600), (1_800, 40), (3_100, 45)].map { .init(id: "\($0.0)", date: ago($0.0), amount: euros($0.1)) }
+            )),
+            x: .connected(updated: now, XStats(name: "Demo", handle: "demo", followers: followers, days: days, posts: [
+                post("My TV now tells me which agent is stuck", -1, 9_120, 214, 31),
+                post("New checkout is live for almost everyone", -2, 5_480, 96, 18),
+                post("Moved every invoice in one evening", -4, 3_640, 71, 8),
+                post("One screen for my whole week", -10, 41_300, 1_204, 96),
+                post("Why I stopped using five apps", -14, 22_700, 640, 52),
+                post("Four agents, one evening", -18, 18_900, 512, 44),
+            ])),
             calendar: .connected(updated: now, [
-                CalendarEvent(id: "1", title: "Client call", start: at(1, 14), origin: .google),
-                CalendarEvent(id: "2", title: "Gym", start: at(1, 18), origin: .apple),
-                CalendarEvent(id: "3", title: "Dentist", start: at(2, 9), origin: .apple),
-                CalendarEvent(id: "4", title: "Invoices", start: at(4, 0), isAllDay: true, origin: .google),
+                CalendarEvent(id: "1", title: "Client call", start: at(0, 23, 30), end: at(0, 23, 55), origin: .google),
+                CalendarEvent(id: "2", title: "Dentist", start: at(1, 9, 30), origin: .apple),
+                CalendarEvent(id: "3", title: "Design review", start: at(1, 13), origin: .google),
+                CalendarEvent(id: "4", title: "Football", start: at(2, 18), origin: .apple),
+                CalendarEvent(id: "5", title: "Dinner with friends", start: at(3, 20), origin: .apple),
+                CalendarEvent(id: "6", title: "Lunch at home", start: at(5, 11), origin: .apple),
             ]),
-            vision: .connected(updated: now, pictures)
+            vision: .connected(updated: now, Vision(year: 2027, goals: [
+                .init(picture: Photo(id: "alps"), title: "Triglav", note: "On the top by August", done: 3, total: 8),
+                .init(picture: Photo(id: "coast"), title: "By the sea", note: "One whole week"),
+                .init(picture: Photo(id: "emerald-lake"), title: "Cold lake", note: "Swim in ten"),
+                .init(picture: Photo(id: "forest-lake"), title: "More outside", note: "Every weekend"),
+                .init(picture: Photo(id: "meadow"), title: "Two weeks off", note: "In May"),
+            ])),
+            sent: [
+                SentLink(target: .video("demo"), title: "The first people on top of Triglav", detail: "Alpine Stories", picture: Photo(id: "pyrenees"), sender: "Mac", sent: ago(1)),
+                SentLink(target: .video("demo2"), title: "Swimming in cold water", detail: "Lake Diary", picture: Photo(id: "emerald-lake"), sender: "Mac", sent: ago(300)),
+                SentLink(target: .video("demo3"), title: "A week in the north", detail: "Slow Travel", picture: Photo(id: "coast"), sender: "Mac", sent: ago(900)),
+            ]
+        )
+    }
+
+    static let song = SentLink(target: .song("1"), title: "Night Drive", detail: "Northern Rooms", picture: Photo(id: "mount-baker"), sender: "Mac", sent: .now)
+
+    static func broken(now: Date = .now) -> Snapshot {
+        var snapshot = snapshot(now: now)
+        let old = now - 5 * 3_600
+        snapshot.agents = .connected(updated: old, snapshot.agents.value!)
+        snapshot.usage = .connected(updated: old, snapshot.usage.value!)
+        snapshot.earnings = .failing("Stripe does not accept this key", updated: old, snapshot.earnings.value)
+        snapshot.x = .failing("X does not accept these keys", updated: nil, nil)
+        snapshot.calendar = .failing("Calendar access was turned off", updated: nil, nil)
+        snapshot.sent = []
+        return snapshot
+    }
+
+    static func empty(now: Date = .now) -> Snapshot {
+        Snapshot(
+            made: now, firstName: "Demo", agents: .connected(updated: now, Agents(questions: [])), usage: .connected(updated: now, Usage(meters: [])),
+            earnings: .connected(updated: now, Earnings(periods: [.init(kind: .month, start: now, total: [], before: [], bars: [0])], recurring: [], subscribers: 0, latest: [])),
+            x: .connected(updated: now, XStats(name: "Demo", handle: "demo", followers: 12)), calendar: .connected(updated: now, []),
+            vision: .connected(updated: now, Vision(year: 2027, goals: []))
         )
     }
 }
 
+/// Opens with -demo. Takes -screen and -data to go straight to one screen in one state.
 struct DemoHome: View {
     var body: some View {
-        HomeView(snapshot: Demo.snapshot(), status: "Demo data").environment(\.pictureURL, Demo.lookup)
+        let defaults = UserDefaults.standard
+        let snapshot: Snapshot? = switch defaults.string(forKey: "data") {
+        case "broken": Demo.broken()
+        case "empty": Demo.empty()
+        case "none": nil
+        default: Demo.snapshot()
+        }
+        Group {
+            switch defaults.string(forKey: "screen") {
+            case "code": CodeView(code: "482915", expires: .now + 300)
+            case "connected": ConnectedView {}
+            case "music": HomeView(snapshot: snapshot, opening: Demo.song)
+            case "period": EarnedView(source: snapshot?.earnings ?? .notConnected, now: .now, isChoosing: true)
+            case "profile": XView(source: snapshot?.x ?? .notConnected, now: .now, showsProfile: true)
+            case let name: HomeView(snapshot: snapshot, path: Self.path(name))
+            }
+        }
+        .environment(\.status, "Demo data")
+        .environment(\.pictureURL, Demo.lookup)
+    }
+
+    private static func path(_ name: String?) -> [Screen] {
+        let screens: [String: [Screen]] = [
+            "panels": [], "agents": [.agents], "agent": [.agents, .agent("1")], "week": [.week], "earned": [.earned], "vision": [.vision],
+            "x": [.x], "usage": [.usage], "background": [.background], "sent": [.sent],
+        ]
+        return name.flatMap { screens[$0] }.map { [.panels] + $0 } ?? []
     }
 }
 
 #Preview("Demo data") { DemoHome() }
-#Preview("Nothing connected") { HomeView(snapshot: nil, status: "Waiting for your Mac") }
-#Preview("Code") { CodeView(code: "482915", expires: .now + 300) }
+#Preview("Nothing connected") { HomeView(snapshot: nil) }
 #endif

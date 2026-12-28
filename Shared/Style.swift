@@ -7,6 +7,8 @@ extension Color {
     static let raised = Color(red: 27 / 255, green: 30 / 255, blue: 46 / 255)
     static let blue = Color(red: 70 / 255, green: 92 / 255, blue: 214 / 255)
     static let peach = Color(red: 255 / 255, green: 205 / 255, blue: 168 / 255)
+    static let flame = Color(red: 250 / 255, green: 84 / 255, blue: 48 / 255)
+    static let night = Color(red: 16 / 255, green: 22 / 255, blue: 74 / 255)
     static let dusk = Color(red: 26 / 255, green: 16 / 255, blue: 48 / 255)
 }
 
@@ -54,10 +56,27 @@ extension Bundle {
 }
 
 extension Image {
-    init?(file url: URL?) {
-        guard let url,
-              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+    private static nonisolated(unsafe) let cache: NSCache<NSString, CGImage> = {
+        let cache = NSCache<NSString, CGImage>()
+        cache.countLimit = 30
+        return cache
+    }()
+
+    /// Reads the picture no larger than it is shown, and keeps it for the next time.
+    init?(file url: URL?, side: CGFloat = 1920) {
+        guard let url else { return nil }
+        let key = "\(url.path) \(side)" as NSString
+        if let image = Self.cache.object(forKey: key) {
+            self.init(decorative: image, scale: 1)
+            return
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: side, kCGImageSourceShouldCacheImmediately: true,
+        ]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        Self.cache.setObject(image, forKey: key)
         self.init(decorative: image, scale: 1)
     }
 }

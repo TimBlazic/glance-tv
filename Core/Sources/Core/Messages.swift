@@ -5,12 +5,14 @@ enum ToTV: Codable, Sendable {
 
     case snapshot(Snapshot)
     case picture(Photo, Data)
+    case open(SentLink)
 }
 
 enum ToMac: Codable, Sendable {
     static let limit = 100_000
 
     case wants([Photo])
+    case opened(SentLink.ID)
 }
 
 /// The Bonjour names, built from one name in the app's configuration.

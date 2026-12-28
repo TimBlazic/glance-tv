@@ -3,12 +3,14 @@ import SwiftUI
 
 struct HorizonView: View {
     let snapshot: Snapshot
-    let status: String?
     let now: Date
+    @AppStorage(Background.key) private var background = Background.standard
+    @Environment(\.status) private var status
+    @Environment(\.pictureURL) private var pictureURL
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Backdrop(name: "horizon").frame(width: 1920, height: 1080).offset(y: -330)
+            photo
             LinearGradient(colors: [.dusk.opacity(0), .dusk], startPoint: .top, endPoint: .bottom).placed(x: 0, y: 560, width: 1920, height: 190)
             LinearGradient(stops: [.init(color: .dusk, location: 0), .init(color: .ink, location: 0.7)], startPoint: .top, endPoint: .bottom)
                 .placed(x: 0, y: 740, width: 1920, height: 340)
@@ -25,15 +27,23 @@ struct HorizonView: View {
 
             agents.placed(x: 80, y: 596)
             HStack(alignment: .top, spacing: 40) {
-                number("Earned this month", snapshot.earnings.value?.month.main, detail: snapshot.earnings.value?.month.others)
-                number("MRR", snapshot.earnings.value?.recurring.main, detail: snapshot.earnings.value?.recurring.others)
-                number("Followers on X", snapshot.x.value?.followers.formatted(.number.locale(.app)))
+                number("Earned this month", snapshot.earnings.value?.month.main, detail: snapshot.earnings.value?.month.others, problem: snapshot.earnings.problem)
+                number("MRR", snapshot.earnings.value?.recurring.main, detail: snapshot.earnings.value?.recurring.others, problem: snapshot.earnings.problem)
+                number("Followers on X", snapshot.x.value?.followers.formatted(.number.locale(.app)), problem: snapshot.x.problem)
             }
             .placed(x: 930, y: 600, width: 910)
             week.placed(x: 930, y: 780, width: 440)
             usage.placed(x: 1430, y: 780, width: 410)
         }
         .screen()
+    }
+
+    @ViewBuilder private var photo: some View {
+        switch background {
+        case .standard, .landscape(.earth): Backdrop(.earth).frame(width: 1920, height: 1080).offset(y: -330)
+        case .landscape(let landscape): Backdrop(landscape).frame(width: 1920, height: 1080).offset(y: -120)
+        case .own: Backdrop(url: snapshot.ownBackground.flatMap(pictureURL.url) ?? Landscape.earth.url).frame(width: 1920, height: 1080).offset(y: -120)
+        }
     }
 
     @ViewBuilder private var greeting: some View {
@@ -56,7 +66,7 @@ struct HorizonView: View {
             HStack {
                 Text(snapshot.agents.value.map { $0.questions.isEmpty ? "No agent needs you" : "Agents need you" } ?? "Agents")
                 Spacer()
-                if let working = snapshot.agents.value?.working, working > 0 { Text("\(working) more working").opacity(0.64) }
+                if let running = snapshot.agents.value?.running.count, running > 0 { Text("\(running) working").opacity(0.64) }
             }
             if let agents = snapshot.agents.value {
                 Questions(agents: agents, now: now, limit: 2)
@@ -71,10 +81,10 @@ struct HorizonView: View {
         .foregroundStyle(Color.ink)
     }
 
-    private func number(_ label: String, _ value: String?, detail: String? = nil) -> some View {
+    private func number(_ label: String, _ value: String?, detail: String? = nil, problem: String?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(label).lineLimit(1)
-            if let value { PixelText(value, size: 70, glows: true) } else { Text("Not connected").opacity(0.64) }
+            if let value { PixelText(value, size: 70, glows: true) } else { Text(problem ?? "Not connected").lineLimit(2).opacity(0.64) }
             if let detail { Text(detail).lineLimit(1).opacity(0.64) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -91,7 +101,7 @@ struct HorizonView: View {
     private var usage: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("AI usage")
-            if let meters = snapshot.usage.value, !meters.isEmpty {
+            if let meters = snapshot.usage.value?.meters, !meters.isEmpty {
                 HStack(alignment: .top, spacing: 29) {
                     ForEach(meters.prefix(3)) { meter in
                         VStack(alignment: .leading, spacing: 4) {

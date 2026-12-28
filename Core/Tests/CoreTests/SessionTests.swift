@@ -56,7 +56,7 @@ import Testing
 
     @Test func pairsAndShowsSnapshotAndPicture() async throws {
         let tv = makeTV(), mac = makeMac(for: tv)
-        let snapshot = Snapshot(made: .now, vision: .connected(updated: .now, [Photo(contents: picture)]))
+        let snapshot = Snapshot(made: .now, vision: .connected(updated: .now, Vision(year: 2030, goals: [.init(picture: Photo(contents: picture))])))
         mac.snapshot = snapshot
         tv.start(); mac.start()
         defer { tv.stop(); mac.stop() }
@@ -70,7 +70,16 @@ import Testing
         mac.snapshot = Snapshot(made: .now, firstName: "Ana")
         try await wait("change arrives") { tv.snapshot?.firstName == "Ana" }
 
+        let sent = SentLink(target: .video("abc"), title: "A film", sender: "Mac", sent: .now)
+        var opened: SentLink.ID?
+        mac.onOpened = { opened = $0 }
+        #expect(await mac.open(sent))
+        try await wait("link arrives") { tv.opening == sent }
+        tv.opened(sent)
+        try await wait("Mac hears that it was opened") { opened == sent.id }
+
         mac.stop()
+        #expect(await !mac.open(sent))
         try await wait("TV notices") { !tv.isConnected }
         #expect(tv.snapshot?.firstName == "Ana")
         #expect(makeTV().snapshot?.firstName == "Ana")

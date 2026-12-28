@@ -7,7 +7,8 @@ struct CodeView: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            Backdrop(name: "horizon-dark").frame(width: 1920, height: 1080)
+            Backdrop(.earth).frame(width: 1920, height: 1080)
+            Color.ink.opacity(0.35)
             PixelText("HELLO.", size: 130, glows: true).placed(x: 80, y: 64)
             Text("1 of 2").frame(width: 300, alignment: .trailing).placed(x: 1540, y: 60)
             Text(code == nil ? "Connecting to your Mac" : "Type this code on your Mac")

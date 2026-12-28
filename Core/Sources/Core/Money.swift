@@ -21,13 +21,20 @@ public struct Money: Codable, Equatable, Hashable, Sendable {
         }
     }
 
+    public static func digits(of currency: String) -> Int {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .currency
+        formatter.currencyCode = currency
+        return formatter.maximumFractionDigits
+    }
+
     /// The amount without cents, such as €4,210.
     public func formatted(locale: Locale = Locale(identifier: "en_US")) -> String {
         let formatter = NumberFormatter()
         formatter.locale = locale
         formatter.numberStyle = .currency
         formatter.currencyCode = currency
-        let amount = Decimal(minorUnits) / pow(10, formatter.maximumFractionDigits)
+        let amount = Decimal(minorUnits) / pow(10, Self.digits(of: currency))
         formatter.maximumFractionDigits = 0
         return formatter.string(from: amount as NSDecimalNumber) ?? "\(amount) \(currency)"
     }

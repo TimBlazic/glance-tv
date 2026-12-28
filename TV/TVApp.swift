@@ -8,6 +8,7 @@ struct TVApp: App {
         services: Services(name: Bundle.main.serviceName)
     )
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Background.key) private var background = Background.standard
 
     var body: some Scene {
         WindowGroup {
@@ -32,9 +33,16 @@ struct TVApp: App {
             CodeView(code: code.text, expires: expires)
         case .joining:
             CodeView(code: nil, expires: nil)
+        case .home where session.isNew:
+            ConnectedView { session.isNew = false }
         case .home:
-            HomeView(snapshot: session.snapshot, status: status, pairAgain: session.isConnected ? nil : { session.pairAgain() })
-                .environment(\.pictureURL, PictureLookup(received: session.picturesReceived, url: { [pictures = session.pictures] in pictures.url(for: $0) }))
+            HomeView(
+                snapshot: session.snapshot, pairAgain: session.isConnected ? nil : { session.pairAgain() },
+                opening: session.opening, opened: { session.opened($0) }
+            )
+            .environment(\.status, status)
+            .environment(\.pictureURL, PictureLookup(received: session.picturesReceived, url: { [pictures = session.pictures] in pictures.url(for: $0) }))
+            .onChange(of: session.snapshot?.ownBackground) { _, new in if new != nil { background = .own } }
         }
     }
 

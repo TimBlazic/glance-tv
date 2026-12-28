@@ -1,18 +1,6 @@
 import Core
 import SwiftUI
 
-struct Backdrop: View {
-    let name: String
-
-    var body: some View {
-        if let picture = Image(file: Bundle.main.url(forResource: name, withExtension: "jpg")) {
-            picture.resizable().scaledToFill()
-        } else {
-            LinearGradient(colors: [.ink, .blue, .dusk], startPoint: .top, endPoint: .bottom)
-        }
-    }
-}
-
 struct FineGrid: View {
     var body: some View {
         Canvas { context, size in
@@ -31,12 +19,13 @@ struct UsageSquares: View {
     let percent: Int
     let size: CGFloat
     let pitch: CGFloat
+    var color = Color.paper
 
     var body: some View {
         Canvas { context, _ in
             for index in 0..<100 {
                 let square = CGRect(x: CGFloat(index % 10) * pitch, y: CGFloat(9 - index / 10) * pitch, width: size, height: size)
-                context.fill(Path(square), with: .color(.paper.opacity(index < percent ? 1 : 0.2)))
+                context.fill(Path(square), with: .color(color.opacity(index < percent ? 1 : 0.2)))
             }
         }
         .frame(width: pitch * 9 + size, height: pitch * 9 + size)
@@ -45,14 +34,14 @@ struct UsageSquares: View {
 }
 
 struct VisionBoard: View {
-    let source: Source<[Photo]>
+    let source: Source<Vision>
     let size: CGSize
     let gap: CGFloat
     let radius: CGFloat
     @Environment(\.pictureURL) private var pictureURL
 
     var body: some View {
-        let pictures = Array((source.value ?? []).prefix(4))
+        let pictures = (source.value?.goals ?? []).prefix(4).map(\.picture)
         if pictures.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Vision board")
@@ -66,7 +55,7 @@ struct VisionBoard: View {
                     HStack(spacing: gap) {
                         ForEach([row, row + 1], id: \.self) { index in
                             Color.raised
-                                .overlay { if index < pictures.count { Image(file: pictureURL.url(pictures[index]))?.resizable().scaledToFill() } }
+                                .overlay { if index < pictures.count { Image(file: pictureURL.url(pictures[index]), side: 480)?.resizable().scaledToFill() } }
                                 .frame(width: size.width, height: size.height)
                                 .clipShape(.rect(cornerRadius: radius))
                         }
@@ -82,7 +71,17 @@ struct NotConnected<Value: Codable & Equatable & Sendable>: View {
     var empty = ""
 
     var body: some View {
-        Text(source.value == nil ? "Not connected" : empty).opacity(0.64)
+        Text(source.value == nil ? source.problem ?? "Not connected" : empty).opacity(0.64)
+    }
+}
+
+extension Source {
+    /// Why the numbers may be old, or nil when they are fresh.
+    func note(now: Date, freshFor limit: TimeInterval = 3_600) -> String? {
+        guard value != nil, let updated else { return nil }
+        let time = "\(updated.recentDay(now: now)) \(updated.clock)"
+        if let problem { return "\(problem), last update \(time)" }
+        return now.timeIntervalSince(updated) > limit ? "Last update \(time)" : nil
     }
 }
 
@@ -94,8 +93,8 @@ struct EventRows: View {
         Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 11) {
             ForEach(events) { event in
                 GridRow {
-                    Text(event.start.dayLabel(now: now)).fixedSize().opacity(0.64)
-                    Text(event.isAllDay ? "all day" : event.start.clock).fixedSize().opacity(0.64)
+                    Text(max(event.start, Calendar.current.startOfDay(for: now)).dayLabel(now: now)).fixedSize().opacity(0.64)
+                    Text(event.isAllDay ? "All day" : event.start.clock).fixedSize()
                     Text(event.title).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .lineLimit(1)
@@ -108,15 +107,25 @@ struct Questions: View {
     let agents: Agents
     let now: Date
     let limit: Int
+    var size: CGFloat = 31
     var hasLines = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             ForEach(agents.questions.prefix(limit)) { question in
                 VStack(alignment: .leading, spacing: 6) {
-                    if hasLines { Color.ink.opacity(0.19).frame(height: 1).padding(.bottom, 16) }
-                    Text(question.text).font(.text(31, .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    Text("\(question.project), \(question.tool), \(question.asked.ago(now: now))").lineLimit(1).opacity(0.64)
+                    if hasLines { Color.ink.opacity(0.19).frame(height: 1).padding(.bottom, 12) }
+                    Text(question.text).font(.text(size, .medium)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Text("\(question.project), \(question.tool), \(question.age(now: now))").lineLimit(1).opacity(0.64)
+                }
+            }
+            if agents.questions.isEmpty {
+                ForEach(agents.running.prefix(3)) { job in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(job.project).font(.text(size, .medium))
+                        Text(job.text).opacity(0.64)
+                    }
+                    .lineLimit(1)
                 }
             }
         }
@@ -136,4 +145,8 @@ extension View {
     func placed(x: CGFloat, y: CGFloat, width: CGFloat? = nil, height: CGFloat? = nil) -> some View {
         frame(width: width, height: height, alignment: .topLeading).offset(x: x, y: y)
     }
+}
+
+extension Agents.Question {
+    func age(now: Date) -> String { isGuess ? "quiet for \(asked.length(now: now))" : asked.ago(now: now) }
 }
