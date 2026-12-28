@@ -49,6 +49,9 @@ struct TVApp: App {
                 opening: session.opening, opened: { session.opened($0) }
             )
             .environment(\.status, status)
+            .fullScreenCover(item: Binding(get: { session.video }, set: { if $0 == nil { session.stopVideo() } })) { video in
+                SharedWindowView(video: video) { session.stopVideo() }.ignoresSafeArea()
+            }
             .environment(\.pictureURL, PictureLookup(received: session.picturesReceived, url: { [pictures = session.pictures] in pictures.url(for: $0) }))
         }
     }

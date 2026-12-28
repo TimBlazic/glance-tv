@@ -20,6 +20,7 @@ final class Dashboard {
     }
 
     let session: MacSession
+    let share: WindowShare
     var page: Page
     private(set) var choices: Choices { didSet { save() } }
     private(set) var hasStripe: Bool
@@ -49,6 +50,7 @@ final class Dashboard {
             keys: keychain, services: Services(name: Bundle.main.serviceName),
             contents: { picture in pictures.url(for: picture).flatMap { try? Data(contentsOf: $0) } }
         )
+        share = WindowShare(session)
         page = session.isPaired ? .goals : .sources
         let saved = try? JSONDecoder().decode(Choices.self, from: Data(contentsOf: folder.appending(path: "choices.json")))
         choices = saved ?? Choices(firstName: NSFullUserName().split(separator: " ").first.map(String.init))

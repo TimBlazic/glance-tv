@@ -27,6 +27,7 @@ struct SendView: View {
                 ForEach(dashboard.choices.sent.prefix(4)) { link in SentRow(dashboard: dashboard, link: link) { message = $0 } }
             }
             .padding(.top, 14)
+            ShareRow(dashboard: dashboard)
         }
         .padding(EdgeInsets(top: 26, leading: 29, bottom: 22, trailing: 29))
         .frame(width: 504)
@@ -49,6 +50,29 @@ struct SendView: View {
             message = await dashboard.send(text, plays: plays) ?? "It is on the TV now."
             if sent { text = "" }
         }
+    }
+}
+
+private struct ShareRow: View {
+    let dashboard: Dashboard
+
+    var body: some View {
+        let share = dashboard.share
+        HStack {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(share.isSharing ? "A window is on the TV" : "Show a window").font(.text(16, .medium))
+                Text(share.problem ?? (share.isSharing ? "Without sound. Nothing is recorded." : "You pick one window each time.")).opacity(0.64)
+            }
+            Spacer()
+            if share.isSharing {
+                Button("Stop") { share.stop() }.buttonStyle(Pill(isMain: true, height: 34))
+            } else {
+                Button("Pick a window") { share.pick() }.buttonStyle(Pill(height: 34)).disabled(!dashboard.session.isConnected || share.isPicking)
+            }
+        }
+        .lineLimit(1)
+        .padding(.top, 14)
+        .overlay(alignment: .top) { Color.paper.opacity(0.15).frame(height: 1) }
     }
 }
 

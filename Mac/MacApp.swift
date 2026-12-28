@@ -20,7 +20,7 @@ struct MacApp: App {
         MenuBarExtra {
             SendView(dashboard: dashboard)
         } label: {
-            Image(systemName: dashboard.session.isConnected ? "tv.fill" : "tv")
+            Image(systemName: dashboard.share.isSharing ? "tv.badge.wifi.fill" : dashboard.session.isConnected ? "tv.fill" : "tv")
                 .accessibilityLabel(Bundle.main.appName)
         }
         .menuBarExtraStyle(.window)
