@@ -5,7 +5,7 @@ import Feeds
 import SwiftUI
 
 /// For trying the app without real accounts: -demo <folder> keeps everything in that folder and reads agents from its "claude" folder.
-/// -pages <folder> saves a picture of every page, -commands <file> runs the lines written to that file.
+/// -pages <folder> saves a picture of every page, with goals made from the pictures in -pictures <folder>, -commands <file> runs the lines written to that file.
 @MainActor enum Demo {
     static var dashboard: Dashboard? {
         let defaults = UserDefaults.standard
@@ -81,6 +81,8 @@ import SwiftUI
             $0.x = .connected(updated: .now, XStats(name: "Demo", handle: "demo", followers: 2_431, month: .init(start: start, views: 104_380, posts: 9, updated: .now)))
         }
         await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-home.png"))
+        await drawGoals(dashboard, to: folder)
+        dashboard.page = .home
         // The same page with fewer parts in another order, and with none.
         dashboard.home.move(.agents, to: 2)
         dashboard.home.set(.earned, isOn: false)
@@ -92,6 +94,31 @@ import SwiftUI
         await picture(SendView(dashboard: dashboard), folder.appending(path: "mac-send.png"))
         print("pages: done")
         fflush(stdout)
+    }
+
+    private static func drawGoals(_ dashboard: Dashboard, to folder: URL) async {
+        guard let path = UserDefaults.standard.string(forKey: "pictures") else { return }
+        dashboard.goals = []
+        let goals: [(String, String, String, LiveGoal?)] = [
+            ("demo-general", "Summit", "On the top by August", nil), ("demo-fortuna", "Two weeks off", "Paid for by the shop", LiveGoal(metric: .mrr, target: 3_000, currency: "EUR")),
+            ("demo-herakles", "Be heard", "", LiveGoal(metric: .followers, target: 5_000)),
+        ]
+        for (index, (file, title, note, live)) in goals.enumerated() {
+            guard let data = try? Data(contentsOf: URL(filePath: path).appending(path: "\(file).jpg")) else { continue }
+            await dashboard.addGoal(data)
+            dashboard.goals[index].title = title
+            dashboard.goals[index].note = note
+            dashboard.goals[index].live = live
+            if live == nil { (dashboard.goals[index].done, dashboard.goals[index].total) = (3, 8) }
+        }
+        dashboard.page = .goals
+        dashboard.visionYear = 2027
+        await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-goals-filled.png"))
+        for (index, goal) in dashboard.goals.enumerated() {
+            let view = GoalProgress(goal: .constant(goal), snapshot: dashboard.snapshot).background(Color.panel)
+            await picture(view, folder.appending(path: "mac-goal-progress-\(index).png"))
+        }
+        dashboard.goals = []
     }
 
     private static func picture(_ view: some View, _ file: URL) async {

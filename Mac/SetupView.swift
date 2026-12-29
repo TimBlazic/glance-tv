@@ -117,7 +117,7 @@ private struct GoalsPage: View {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(156), spacing: 14, alignment: .top), count: 4), alignment: .leading, spacing: 18) {
                     ForEach($dashboard.goals) { $goal in
-                        GoalCell(goal: $goal, url: dashboard.url(goal.picture)) { dashboard.removeGoal(goal.id) }
+                        GoalCell(goal: $goal, snapshot: dashboard.snapshot, url: dashboard.url(goal.picture)) { dashboard.removeGoal(goal.id) }
                     }
                     if dashboard.goals.count < Dashboard.mostGoals {
                         PictureWell { data in Task { await dashboard.addGoal(data) } } label: {
@@ -136,7 +136,7 @@ private struct GoalsPage: View {
             } else {
                 let year = Calendar.current.component(.year, from: .now)
                 Picker("Year", selection: $dashboard.visionYear) {
-                    ForEach([year, year + 1], id: \.self) { Text(String($0)) }
+                    ForEach(Set([dashboard.visionYear, year, year + 1]).sorted(), id: \.self) { Text(String($0)) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -153,10 +153,19 @@ private struct GoalsPage: View {
 
 private struct GoalCell: View {
     @Binding var goal: Vision.Goal
+    let snapshot: Snapshot
     let url: URL?
     let remove: () -> Void
     @State private var isCounting = false
     @State private var isHovered = false
+
+    /// With its number, which only the snapshot has.
+    private var live: LiveGoal? { goal.live.map { live in snapshot.vision.value?.goals.first { $0.id == goal.id }?.live ?? live } }
+
+    private var progress: String {
+        if let live { return live.progress }
+        return goal.total == 0 ? "Track progress" : "\(goal.done) of \(goal.total)"
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -169,17 +178,12 @@ private struct GoalCell: View {
                 .onHover { isHovered = $0 }
             SmallField(label: "Add a title", text: $goal.title).padding(.top, 2)
             SmallField(label: "Add a note", text: $goal.note)
-            Button(goal.total == 0 ? "Count steps" : "\(goal.done) of \(goal.total)") { isCounting = true }
+            Button(progress) { isCounting = true }
                 .buttonStyle(Pill(height: 30))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 .padding(.top, 2)
-                .popover(isPresented: $isCounting) {
-                    VStack(alignment: .leading) {
-                        Stepper("Steps: \(goal.total)", value: $goal.total, in: 0...30)
-                        Stepper("Done: \(goal.done)", value: $goal.done, in: 0...max(goal.total, 0))
-                    }
-                    .padding()
-                    .onChange(of: goal.total) { goal.done = min(goal.done, goal.total) }
-                }
+                .popover(isPresented: $isCounting) { GoalProgress(goal: $goal, snapshot: snapshot) }
         }
         .font(.text(14))
         .frame(width: 156)

@@ -317,14 +317,17 @@ public struct Vision: Codable, Equatable, Sendable {
         public var done: Int
         /// Zero when the goal has no steps to count.
         public var total: Int
+        /// Counts instead of the steps when it is set.
+        public var live: LiveGoal?
 
-        public init(id: UUID = UUID(), picture: Photo, title: String = "", note: String = "", done: Int = 0, total: Int = 0) {
+        public init(id: UUID = UUID(), picture: Photo, title: String = "", note: String = "", done: Int = 0, total: Int = 0, live: LiveGoal? = nil) {
             self.id = id
             self.picture = picture
             self.title = title
             self.note = note
             self.done = done
             self.total = total
+            self.live = live
         }
     }
 

@@ -139,6 +139,7 @@ final class Dashboard {
     func change(_ edit: (inout Snapshot) -> Void) {
         var new = snapshot
         edit(&new)
+        new.updateGoals()
         guard new != snapshot else { return }
         new.made = .now
         snapshot = new

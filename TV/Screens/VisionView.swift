@@ -55,11 +55,11 @@ struct VisionView: View {
 
     private func card(_ goal: Vision.Goal, _ size: CGSize, isLarge: Bool = false) -> some View {
         let title = goal.title.trimmingCharacters(in: .whitespacesAndNewlines), note = goal.note.trimmingCharacters(in: .whitespacesAndNewlines)
-        let showsSteps = isLarge && goal.total > 0, texts = [title, note].filter { !$0.isEmpty }
+        let live = goal.live.flatMap { $0.target > 0 ? $0 : nil }, showsSteps = isLarge && goal.live == nil && goal.total > 0, showsLive = isLarge && live != nil, texts = [title, note].filter { !$0.isEmpty }
         return Button { chosen = goal.id } label: {
             ZStack(alignment: .bottomLeading) {
                 Backdrop(url: pictureURL.url(goal.picture), side: 1200).frame(width: size.width, height: size.height)
-                if !texts.isEmpty || showsSteps {
+                if !texts.isEmpty || showsSteps || live != nil {
                     LinearGradient(stops: [.init(color: .ink.opacity(0), location: 0.4), .init(color: .ink.opacity(0.7), location: 0.78), .init(color: .ink.opacity(0.92), location: 1)], startPoint: .top, endPoint: .bottom)
                 }
                 VStack(alignment: .leading, spacing: 0) {
@@ -72,6 +72,11 @@ struct VisionView: View {
                     if showsSteps {
                         HStack { Text("Progress"); Spacer(); Text("\(goal.done) of \(goal.total)") }.padding(.top, texts.isEmpty ? 0 : 26)
                         Segments(filled: goal.done, count: goal.total).padding(.top, 9)
+                    } else if showsLive, let live {
+                        HStack { Text(live.metric.name); Spacer(); Text(live.progress) }.padding(.top, texts.isEmpty ? 0 : 26)
+                        Segments(filled: Int(live.share * 20), count: 20).padding(.top, 9)
+                    } else if let live {
+                        Text(live.progress).lineLimit(1).minimumScaleFactor(0.7).padding(.top, texts.isEmpty ? 0 : 6)
                     }
                 }
                 .multilineTextAlignment(.leading)
@@ -79,7 +84,7 @@ struct VisionView: View {
             }
             .frame(width: size.width, height: size.height)
         }
-        .accessibilityLabel(texts.isEmpty ? "Picture" : texts.joined(separator: ", "))
+        .accessibilityLabel(texts.isEmpty && live == nil ? "Picture" : (texts + [live.map { "\($0.metric.name), \($0.progress)" }].compactMap(\.self)).joined(separator: ", "))
         .buttonStyle(CardButtonStyle(scale: 1, reachAbove: isLarge ? Self.homeSpace : 0))
         .focused($focused, equals: goal.id)
         .zIndex(focused == goal.id ? 1 : 0)
