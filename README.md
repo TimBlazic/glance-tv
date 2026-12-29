@@ -20,6 +20,12 @@ See which Claude Code sessions on your Mac wait for your answer, which are worki
 | --- | --- |
 | ![Agents that wait for an answer, with those working and finished beside them](docs/tv-agents.jpg) | ![One agent's question with its last steps](docs/tv-agent.jpg) |
 
+### Alerts
+
+While Glance is open, a banner and a soft sound tell you when an agent asks something or a payment comes in. It goes away by itself after a few seconds.
+
+![A banner at the top of the home screen with an agent's question](docs/tv-alert.jpg)
+
 ### AI usage
 
 How much of your Claude plan is used, over five hours and over the week, when it starts over, and which projects used the most.
@@ -54,7 +60,11 @@ Press a day to see its events in full. Under Calendars you pick which ones to sh
 
 Pictures you add on the Mac, each with a title, a note and progress if you like.
 
-![A vision board with five goals](docs/tv-vision-board.jpg)
+![A vision board with five goals, one of them with its MRR so far](docs/tv-vision-board.jpg)
+
+Count the progress by hand, or link a goal to your MRR, earnings, subscribers or followers on X and it updates itself.
+
+<img src="docs/mac-goals.jpg" alt="The vision board on the Mac with three goals and their progress" width="560">
 
 ### Backgrounds
 
