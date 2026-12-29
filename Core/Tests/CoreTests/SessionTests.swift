@@ -86,6 +86,26 @@ import Testing
         #expect(makeTV().snapshot?.firstName == "Ana")
     }
 
+    @Test func alertsOnlyWhatHappensWhileItIsOpen() async throws {
+        let key = try #require(PairingKey(bytes: Data(repeating: 1, count: 32)))
+        tvKeys.key = key
+        macKeys.key = key
+        func asking(_ texts: String...) -> Snapshot {
+            Snapshot(made: .now, agents: .connected(updated: .now, Agents(questions: texts.map { .init(id: $0, text: $0, project: "shop", tool: "Claude", asked: .now) })))
+        }
+        SnapshotCache(defaults: defaults).save(asking())
+        let tv = makeTV(), mac = makeMac(for: tv)
+        mac.snapshot = asking("Before?")
+        tv.start(); mac.start()
+        defer { tv.stop(); mac.stop() }
+        try await wait("first snapshot") { tv.snapshot == mac.snapshot }
+        #expect(tv.news.isEmpty)
+        mac.snapshot = asking("Before?", "Now?")
+        try await wait("alert") { tv.news.count == 1 }
+        tv.dismiss(try #require(tv.news.first))
+        #expect(tv.news.isEmpty)
+    }
+
     @Test func sharesAWindowWhileDataKeepsArriving() async throws {
         let key = try #require(PairingKey(bytes: Data(repeating: 1, count: 32)))
         tvKeys.key = key

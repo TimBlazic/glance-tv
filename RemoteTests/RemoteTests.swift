@@ -42,6 +42,17 @@ import XCTest
         XCTAssert(app.buttons["Back to home"].exists, "the screen closes")
     }
 
+    func testABannerComesAndGoesWithoutTakingFocus() {
+        app.launchArguments = ["-demo", "-alert", "question"]
+        app.launch()
+        let banner = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'mobile app needs you'")).firstMatch
+        XCTAssert(banner.waitForExistence(timeout: 20))
+        XCTAssert(label.hasPrefix("Agents need you"), label)
+        XCTAssert(press(.right).hasPrefix("This week"), label)
+        XCTAssert(banner.waitForNonExistence(timeout: 15))
+        XCTAssert(label.hasPrefix("This week"), label)
+    }
+
     func testViewsOpenX() {
         app.launchArguments = ["-demo", "-busy", "-home", "views"]
         app.launch()

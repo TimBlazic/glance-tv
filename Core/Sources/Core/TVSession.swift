@@ -24,6 +24,8 @@ public final class TVSession {
     public private(set) var isRefreshing = false
     /// How the last refresh went. Goes away after a while.
     public private(set) var refreshResult: String?
+    /// What just happened, oldest first. The first one is on the screen.
+    public private(set) var news: [News] = []
     /// True after pairing, until the first screen has been left.
     public var isNew = false
 
@@ -36,6 +38,8 @@ public final class TVSession {
     @ObservationIgnored private var work: Task<Void, Never>?
     @ObservationIgnored private var link: Link?
     @ObservationIgnored private var failures = 0
+    /// False until the Mac sent something, because what happened while the TV was off is not news.
+    @ObservationIgnored private var isCurrent = false
     @ObservationIgnored private var refreshTimer: Task<Void, Never>?
     @ObservationIgnored private var sending: Task<Void, Never>?
     @ObservationIgnored private(set) var listener: Listener?
@@ -72,7 +76,11 @@ public final class TVSession {
         link = nil
         isConnected = false
         video = nil
+        isCurrent = false
+        news = []
     }
+
+    public func dismiss(_ alert: News) { news.removeAll { $0.id == alert.id } }
 
     public func pairAgain() {
         stop()
@@ -211,6 +219,8 @@ public final class TVSession {
             guard self.link === link else { break }
             switch message {
             case .snapshot(let snapshot):
+                if isCurrent, let old = self.snapshot { news = Array((news + News.new(from: old, to: snapshot)).prefix(4)) }
+                isCurrent = true
                 self.snapshot = snapshot
                 cache.save(snapshot)
                 pictures.removeAll(except: snapshot.pictures)

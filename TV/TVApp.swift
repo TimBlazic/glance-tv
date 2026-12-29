@@ -48,11 +48,15 @@ struct TVApp: App {
                 snapshot: session.snapshot, pairAgain: session.isConnected ? nil : { session.pairAgain() },
                 opening: session.opening, opened: { session.opened($0) }
             )
+            .newsBanner(session.video == nil ? session.news.first : nil) { session.dismiss($0) }
+            .onChange(of: session.news.first?.id) { if !session.news.isEmpty { Chime.shared.play() } }
             .environment(\.status, status)
             .environment(\.calendarSwitch, CalendarSwitch(isAway: !session.isConnected) { session.setCalendar($0, isOn: $1) })
             .environment(\.refresh, Refreshing(isRunning: session.isRefreshing, result: session.refreshResult) { session.refresh($0) })
             .fullScreenCover(item: Binding(get: { session.video }, set: { if $0 == nil { session.stopVideo() } })) { video in
-                SharedWindowView(video: video) { session.stopVideo() }.ignoresSafeArea()
+                SharedWindowView(video: video) { session.stopVideo() }
+                    .newsBanner(session.news.first) { session.dismiss($0) }
+                    .ignoresSafeArea()
             }
             .environment(\.pictureURL, PictureLookup(received: session.picturesReceived, url: { [pictures = session.pictures] in pictures.url(for: $0) }))
         }

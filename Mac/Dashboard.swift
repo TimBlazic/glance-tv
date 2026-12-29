@@ -106,7 +106,7 @@ final class Dashboard {
             every(.seconds(10)) { if $0.session.isConnected { await $0.readLimits() } },
             every(.seconds(60)) { $0.readCalendar() },
             every(.seconds(5)) { await $0.readLinkFolder() },
-            every(.seconds(600)) { await $0.readStripe() },
+            every(.seconds(120)) { await $0.readStripe() },
             // The feed itself asks X only once a day, and once more when a month begins.
             every(.seconds(1_800)) { await $0.readX() },
             Task { [weak self] in

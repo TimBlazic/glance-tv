@@ -85,11 +85,11 @@ enum Demo {
                 CalendarEvent(id: "9", title: "Coffee with Ana", start: at(-3, 10), end: at(-3, 11), origin: .apple, calendar: "Home"),
             ]),
             vision: .connected(updated: now, Vision(year: 2027, goals: [
+                .init(picture: Photo(id: "demo-fortuna"), title: "Two weeks off", note: "Paid for by the shop", live: LiveGoal(metric: .mrr, target: 3_000)),
                 .init(picture: Photo(id: "demo-general"), title: "Summit", note: "On the top by August", done: 3, total: 8),
                 .init(picture: Photo(id: "demo-rider"), title: "Learn to ride", note: "A lesson every week"),
                 .init(picture: Photo(id: "demo-herakles"), title: "Get stronger", note: "Three times a week"),
                 .init(picture: Photo(id: "demo-ugolino"), title: "Worry less", note: "Phone off at nine"),
-                .init(picture: Photo(id: "demo-fortuna"), title: "Two weeks off", note: "Rome in May"),
             ])),
             sent: [
                 SentLink(target: .video("demo"), title: "How to cast a horse in bronze", detail: "Workshop Stories", picture: Photo(id: "rider"), sender: "Mac", sent: ago(1)),
@@ -100,6 +100,15 @@ enum Demo {
     }
 
     static let song = SentLink(target: .song("1"), title: "Night Drive", detail: "Northern Rooms", picture: Photo(id: "demo-herakles"), sender: "Mac", sent: .now)
+
+    /// -alert question or -alert payment shows that banner after a moment.
+    static func alert(_ name: String?) -> News? {
+        switch name {
+        case "question": .question(.init(id: "9", text: "All tests pass. Should I send the new version to the testers?", project: "mobile app", tool: "Claude", asked: .now))
+        case "payment": .payment(.init(id: "9", date: .now, amount: Money(minorUnits: 24_000, currency: "EUR")))
+        default: nil
+        }
+    }
 
     static func broken(now: Date = .now) -> Snapshot {
         var snapshot = snapshot(now: now)
@@ -137,6 +146,7 @@ enum Demo {
             for index in snapshot?.calendars?.indices ?? 0..<0 { snapshot?.calendars?[index].isOn = false }
             snapshot?.calendar = .connected(updated: .now, [])
         }
+        snapshot?.updateGoals()
         return snapshot?.forHome
     }
 
@@ -201,6 +211,7 @@ struct DemoHome: View {
     @State private var seconds = 0
     @State private var isRefreshing = false
     @State private var result: String?
+    @State private var alert: News?
     @State private var snapshot = Demo.named(UserDefaults.standard.string(forKey: "data"))
 
     var body: some View {
@@ -209,6 +220,12 @@ struct DemoHome: View {
             try? await Task.sleep(for: .seconds(6))
             snapshot?.home = later
             snapshot = snapshot?.forHome
+        }
+        .newsBanner(alert) { _ in alert = nil }
+        .onChange(of: alert) { if alert != nil { Chime.shared.play() } }
+        .task {
+            try? await Task.sleep(for: .seconds(2))
+            alert = Demo.alert(UserDefaults.standard.string(forKey: "alert"))
         }
         .task {
             guard ProcessInfo.processInfo.arguments.contains("-busy") else { return }
