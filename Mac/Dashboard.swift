@@ -13,6 +13,7 @@ final class Dashboard {
         var usesClaude = false
         /// Optional, because choices saved by an older version do not have it.
         var usesLimits: Bool?
+        var usesGrok: Bool?
         var usesCalendar = false
         /// Optional like the one above. What is not in it is shown, also a calendar that was just added.
         var hiddenCalendars: Set<String>?
@@ -42,6 +43,7 @@ final class Dashboard {
     private(set) var planLimits: (updated: Date, meters: [UsageMeter])?
     /// What keeps the limits from showing up, if the person can do something about it.
     private(set) var limitsProblem: String?
+    private(set) var grokMeter: UsageMeter?
     /// Only the person can solve it.
     private(set) var needsClaudeSignIn = false
 
@@ -50,16 +52,18 @@ final class Dashboard {
     @ObservationIgnored private let pictures: PictureStore
     @ObservationIgnored private let claude: ClaudeFeed
     @ObservationIgnored private let usage: ClaudeUsage
+    @ObservationIgnored private let grok: GrokUsage
     @ObservationIgnored private var claudeReading: ClaudeFeed.Reading?
     @ObservationIgnored private let calendar = CalendarFeed()
     @ObservationIgnored private var stripe: StripeFeed?
     @ObservationIgnored private var x: XFeed?
     @ObservationIgnored private var work: [Task<Void, Never>] = []
 
-    init(folder: URL, keychain: Keychain, claude: ClaudeFeed = ClaudeFeed(), usage: ClaudeUsage? = nil) {
+    init(folder: URL, keychain: Keychain, claude: ClaudeFeed = ClaudeFeed(), usage: ClaudeUsage? = nil, grok: GrokUsage = GrokUsage()) {
         self.folder = folder
         self.keychain = keychain
         self.claude = claude
+        self.grok = grok
         self.usage = usage ?? ClaudeUsage(folder: folder.appending(path: "Empty"), file: folder.appending(path: "limits.json"))
         let pictures = PictureStore(folder: folder.appending(path: "Pictures"))
         self.pictures = pictures
@@ -88,6 +92,7 @@ final class Dashboard {
 
     private var xFile: URL { folder.appending(path: "x.json") }
     var hasClaudeCode: Bool { claude.isAvailable }
+    var hasGrokBot: Bool { grok.isAvailable }
 
     func start() {
         guard work.isEmpty else { return }
@@ -104,6 +109,7 @@ final class Dashboard {
             every(.seconds(10)) { await $0.readClaude() },
             // Nobody looks at the limits while the TV is off, so they are read when it comes back.
             every(.seconds(10)) { if $0.session.isConnected { await $0.readLimits() } },
+            every(.seconds(60)) { $0.readGrok() },
             every(.seconds(60)) { $0.readCalendar() },
             every(.seconds(5)) { await $0.readLinkFolder() },
             every(.seconds(120)) { await $0.readStripe() },
@@ -131,6 +137,7 @@ final class Dashboard {
         async let stripe: Void = readStripe()
         async let x: Void = readX(isAsked: true)
         _ = await (claude, stripe, x)
+        readGrok()
         readCalendar()
         let shown = snapshot.forHome
         return shown.earnings.problem ?? shown.x.problem ?? shown.calendar.problem ?? wait.map { "Claude can be asked again at \(Self.clock($0))" }
@@ -193,7 +200,7 @@ final class Dashboard {
         guard hasLimits else { return }
         if planLimits == nil, let saved = await usage.saved(), hasLimits {
             planLimits = (saved.read, saved.meters)
-            showClaude()
+            showUsage()
         }
         guard let reading = await usage.read(isAsked: isAsked), hasLimits else { return }
         if case .limits(let meters, let read) = reading { planLimits = (read, meters) }
@@ -206,21 +213,35 @@ final class Dashboard {
         case .noAnswer: "Claude Code did not answer, asking again soon"
         case .limits: nil
         }
-        showClaude()
+        showUsage()
     }
 
     private static func clock(_ date: Date) -> String { date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute().locale(Locale(identifier: "en_GB"))) }
+
+    var usesGrok: Bool { choices.usesGrok ?? false }
+
+    func setGrok(_ isOn: Bool) {
+        choices.usesGrok = isOn
+        readGrok()
+    }
+
+    private func readGrok() {
+        let meter = usesGrok ? grok.read() : nil
+        guard meter != grokMeter else { return }
+        grokMeter = meter
+        showUsage()
+    }
 
     /// Connected, but there is no number to show.
     var isWaitingForLimits: Bool { hasLimits && planLimits?.meters.isEmpty ?? true }
 
     private func readClaude() async {
         claudeReading = choices.usesClaude ? await claude.read() : nil
-        showClaude()
+        showUsage()
     }
 
     /// The first reading of a week of transcripts can take minutes, and the limits do not wait for it.
-    private func showClaude() {
+    private func showUsage() {
         let reading = claudeReading, isOn = choices.usesClaude, now = Date.now
         planLimits?.meters.removeAll { $0.resets.map { $0 <= now } ?? false }
         let meters = hasLimits ? planLimits : nil, isWaiting = isWaitingForLimits
@@ -234,8 +255,8 @@ final class Dashboard {
                     $0.agents = .connected(updated: now, reading.agents)
                 }
             }
-            if reading != nil || hasLimits {
-                let usage = Usage(meters: meters?.meters ?? [], projects: reading?.projects ?? [])
+            if reading != nil || hasLimits || grokMeter != nil {
+                let usage = Usage(meters: (meters?.meters ?? []) + [grokMeter].compactMap(\.self), projects: reading?.projects ?? [])
                 // Limits are as old as the last answer from Claude Code. Without them only the shares count, and those are fresh.
                 if isWaiting {
                     if $0.usage.value != usage || $0.usage.problem != problem { $0.usage = .failing(problem, updated: now, usage) }

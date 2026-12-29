@@ -237,11 +237,20 @@ struct HorizonView: View {
 
     private func asOf(_ date: Date) -> String { Calendar.current.isDate(date, inSameDayAs: now) ? date.clock : "\(date.recentDay(now: now)) \(date.clock)" }
 
+    /// Nil while everything is fresh. A meter with a time of its own is named when only that one is old.
+    private func usageAge(_ meters: [UsageMeter]) -> String? {
+        func isOld(_ date: Date) -> Bool { now.timeIntervalSince(date) > 20 * 60 }
+        let old = meters.first { $0.read.map(isOld) ?? false }
+        if meters.contains(where: { $0.read == nil }), let updated = snapshot.usage.updated, isOld(updated) {
+            return "as of \(asOf(min(updated, old?.read ?? updated)))"
+        }
+        return old.map { "\($0.tool) as of \(asOf($0.read!))" }
+    }
+
     private func usage(isLarge: Bool) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            let updated = snapshot.usage.updated.flatMap { now.timeIntervalSince($0) > 20 * 60 ? $0 : nil }
             if let meters = snapshot.usage.value?.meters(now: now), !meters.isEmpty {
-                Text("AI usage\(Text(updated.map { "  as of \(asOf($0))" } ?? "").foregroundStyle(.secondary))").lineLimit(1).minimumScaleFactor(0.7)
+                Text("AI usage\(Text(usageAge(meters).map { "  \($0)" } ?? "").foregroundStyle(.secondary))").lineLimit(1).minimumScaleFactor(0.7)
                 HStack(alignment: .top, spacing: isLarge ? 62 : 29) {
                     ForEach(meters.prefix(3)) { meter in
                         VStack(alignment: .leading, spacing: 4) {

@@ -52,6 +52,7 @@ enum Demo {
                 meters: [
                     UsageMeter(tool: "Claude", window: .fiveHours, percent: 61, resets: now + 8_400),
                     UsageMeter(tool: "Claude", window: .week, percent: 48, resets: at(3, 9)),
+                    UsageMeter(tool: "Grok Bot", window: .week, percent: 23, resets: at(5, 14), read: ago(9)),
                 ],
                 projects: [("shop", 38), ("mobile app", 24), ("website", 19), ("docs", 12), ("invoices", 7)].map { .init(project: $0.0, tool: "Claude", percent: $0.1) }
             )),

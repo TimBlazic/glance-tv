@@ -29,7 +29,13 @@ struct SourcesPage: View {
                     if dashboard.choices.usesCalendar { open(.calendars, true) } else { toggle(false) { Task { await dashboard.connectCalendar() } } }
                 }
                 row("X", "Followers and posts", isOn: dashboard.hasX, problem: shown.x.problem) { open(.x, dashboard.hasX) }
-                row("Grok Bot", "Agents and usage", isOn: false, problem: nil) { Text("Not available yet").opacity(0.64) }
+                row("Grok Bot", "How much of your weekly limit is used", isOn: dashboard.usesGrok, problem: dashboard.grokMeter == nil ? "Not connected, open Grok Bot" : nil) {
+                    if dashboard.hasGrokBot || dashboard.usesGrok {
+                        toggle(dashboard.usesGrok) { dashboard.setGrok(!dashboard.usesGrok) }
+                    } else {
+                        Text("Not found on this Mac").opacity(0.64)
+                    }
+                }
             }
             .padding(.top, 14)
         } footer: {

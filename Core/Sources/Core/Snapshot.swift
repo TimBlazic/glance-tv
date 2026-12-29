@@ -173,12 +173,15 @@ public struct UsageMeter: Codable, Equatable, Identifiable, Sendable {
     public var window: Window
     public var percent: Int
     public var resets: Date?
+    /// Only when it differs from the time of the rest.
+    public var read: Date?
 
-    public init(tool: String, window: Window, percent: Int, resets: Date? = nil) {
+    public init(tool: String, window: Window, percent: Int, resets: Date? = nil, read: Date? = nil) {
         self.tool = tool
         self.window = window
         self.percent = min(100, max(0, percent))
         self.resets = resets
+        self.read = read
     }
 
     public var id: String { "\(tool) \(window.rawValue)" }

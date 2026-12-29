@@ -31,7 +31,7 @@ struct UsageView: View {
                 }
                 shares(usage.projects).placed(x: tools.count < 2 ? 1080 : 1390, y: 284, width: tools.count < 2 ? 760 : 450)
             } else {
-                Message(title: source.problem ?? "Not connected", detail: "Open \(Bundle.main.appName) on your Mac to connect Claude Code.").placed(x: 80, y: 276)
+                Message(title: source.problem ?? "Not connected", detail: "Open \(Bundle.main.appName) on your Mac to connect it.").placed(x: 80, y: 276)
             }
             BackButton().placed(x: 80, y: 78)
         }
@@ -50,6 +50,7 @@ struct UsageView: View {
                 if let resets = main.resets { Text("Starts over \(reset(resets))").padding(.top, 12) }
             }
             Spacer()
+            if let read = week?.read { Text("Last update \(read.recentDay(now: now)) \(read.clock)") }
             if week != nil, let hours {
                 HStack { Text("Last 5 hours").font(.text(27, .medium)); Spacer(); Text("\(hours.percent)%") }
                 Segments(filled: Int((Double(hours.percent) * 0.24).rounded(.up)), count: 24).padding(.top, 9)

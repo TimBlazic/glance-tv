@@ -28,9 +28,9 @@ While Glance is open, a banner and a soft sound tell you when an agent asks some
 
 ### AI usage
 
-How much of your Claude plan is used, over five hours and over the week, when it starts over, and which projects used the most.
+How much of your Claude plan is used, over five hours and over the week, when it starts over, and which projects used the most. Grok Bot's weekly usage can stand next to it.
 
-![Claude plan usage with the projects that used the most](docs/tv-usage.jpg)
+![Claude and Grok Bot usage with the projects that used the most](docs/tv-usage.jpg)
 
 ### Earnings
 
@@ -150,6 +150,7 @@ You connect everything in the Mac app, which explains each step.
 | --- | --- | --- |
 | Claude Code | Click Connect. Glance reads the session files in `~/.claude/projects`. | Free |
 | Claude limits | Run `claude auth login` once, then click Connect. Every 15 minutes Glance asks Claude Code for its own usage report. | Free, and takes nothing from your plan |
+| Grok Bot | Click Connect. Glance reads the weekly usage that the Grok Bot app saves on your Mac, and none of your chats. | Free |
 | Stripe | Paste a restricted key that can only read balance transaction sources, subscriptions and coupons. | Free |
 | Calendar | Allow access to your calendars and pick the ones to show. Google calendars work if you added the account to macOS. | Free |
 | X | Paste your username and the Bearer Token of your own developer app. | You pay X for each read. Glance reads once a day, counts the cost itself and never spends more than $2 a month. |
@@ -167,8 +168,8 @@ There is no server and no analytics.
 ## Known limits
 
 - It works with one Mac and one Apple TV.
-- Only Claude Code sessions on the same Mac show up. Agents that run in the cloud or on the web don't.
-- Grok Bot is in the list of sources but doesn't work yet.
+- Only Claude Code sessions on the same Mac show up. Claude Code has no supported way for another app to read the ones that run on the web.
+- Grok Bot's usage is as new as the last time the Grok Bot app read it, and Glance shows that time. The file has no public format, so an update of Grok Bot can stop it from working.
 - YouTube links open in the YouTube app on the Apple TV, which has to be installed. Apple Music needs a subscription, and MusicKit turned on for your app identifier in your developer account.
 - Claude sometimes refuses to give the usage numbers for a while. Glance then shows the last ones with their time.
 - The apps are in English only.
