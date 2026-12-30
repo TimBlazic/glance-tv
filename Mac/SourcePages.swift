@@ -43,6 +43,7 @@ struct SourcesPage: View {
                         Text("Install the GitHub CLI first").opacity(0.64)
                     }
                 }
+                row("Weather", "The temperature next to the time", isOn: dashboard.choices.place != nil, problem: dashboard.choices.place?.name) { open(.weather, dashboard.choices.place != nil) }
             }
             .padding(.top, 14)
         } footer: {
@@ -143,6 +144,64 @@ struct LimitsPage: View {
             isBusy = true
             await work()
             isBusy = false
+        }
+    }
+}
+
+struct WeatherPage: View {
+    let dashboard: Dashboard
+    @State var name = ""
+    @State private var places: [WeatherPlace] = []
+    @State private var note: String?
+
+    var body: some View {
+        Page(title: "WEATHER", text: "Pick the place whose temperature the TV shows next to the time.") {
+            VStack(alignment: .leading, spacing: 0) {
+                Field(label: dashboard.choices.place?.name ?? "Town or city", text: $name)
+                ForEach(places, id: \.self) { place in
+                    Button {
+                        Task { await dashboard.setPlace(place) }
+                        dashboard.page = .sources
+                    } label: {
+                        HStack(spacing: 10) {
+                            Text(place.name).font(.text(16, .medium))
+                            Text(place.region).opacity(0.64)
+                            Spacer()
+                        }
+                        .lineLimit(1)
+                        .frame(height: 42)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .overlay(alignment: .bottom) { Color.paper.opacity(0.15).frame(height: 1) }
+                }
+                .padding(.top, 6)
+                if let note { Text(note).opacity(0.64).padding(.top, 16) }
+            }
+            .padding(.top, 24)
+        } footer: {
+            Button("Back") { dashboard.page = .sources }.buttonStyle(Pill())
+            Text("Weather data by [Open-Meteo.com](https://open-meteo.com)").tint(.paper).opacity(0.64).padding(.leading, 12)
+            Spacer()
+            if dashboard.choices.place != nil {
+                Button("Disconnect") {
+                    Task { await dashboard.setPlace(nil) }
+                    dashboard.page = .sources
+                }
+                .buttonStyle(Pill())
+            }
+        }
+        .task(id: name) {
+            let name = name.trimmingCharacters(in: .whitespaces)
+            guard name.count > 1 else { return (places, note) = ([], nil) }
+            // Asks only when the typing stops.
+            guard (try? await Task.sleep(for: .milliseconds(400))) != nil else { return }
+            do {
+                let found = try await dashboard.places(name)
+                if !Task.isCancelled { (places, note) = (found, found.isEmpty ? "No place with that name." : nil) }
+            } catch {
+                if !Task.isCancelled { (places, note) = ([], "The places could not be loaded. Check your internet connection.") }
+            }
         }
     }
 }

@@ -41,6 +41,7 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public var calendars: [SharedCalendar]?
     /// Nil when it is not connected.
     public var pulls: Source<[PullRequest]>?
+    public var weather: Weather?
     /// Nil for the standard one.
     public var home: HomeLayout?
     public var vision: Source<Vision>

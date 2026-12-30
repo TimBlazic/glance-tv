@@ -40,7 +40,7 @@ struct HorizonView: View {
             greeting.placed(x: 80, y: 64)
             VStack(alignment: .trailing, spacing: 0) {
                 Text(now.fullDay)
-                Text(now.clock)
+                Time(now: now)
                 if let status { Text(status).opacity(0.64) }
             }
             .frame(width: 700, alignment: .trailing)

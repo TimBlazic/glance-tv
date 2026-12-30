@@ -12,6 +12,7 @@ struct SetupView: View {
             case .calendars: CalendarsPage(dashboard: dashboard)
             case .stripe: StripePage(dashboard: dashboard)
             case .x: XPage(dashboard: dashboard)
+            case .weather: WeatherPage(dashboard: dashboard)
             case .code: CodePage(dashboard: dashboard)
             case .goals: GoalsPage(dashboard: dashboard)
             case .look: LookPage(dashboard: dashboard)
@@ -19,7 +20,7 @@ struct SetupView: View {
             case .home: HomePage(dashboard: dashboard)
             }
         }
-        .frame(width: 744, height: 564)
+        .frame(width: 744, height: 684)
         .background(Color.panel)
         .foregroundStyle(Color.paper)
         .font(.text(16))

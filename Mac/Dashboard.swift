@@ -6,7 +6,7 @@ import SwiftUI
 /// Reads every connected source and keeps the TV up to date.
 @MainActor @Observable
 final class Dashboard {
-    enum Page: String { case sources, limits, calendars, stripe, x, code, goals, look, phone, home }
+    enum Page: String { case sources, limits, calendars, stripe, x, weather, code, goals, look, phone, home }
 
     struct Choices: Codable {
         var firstName: String?
@@ -15,6 +15,7 @@ final class Dashboard {
         var usesLimits: Bool?
         var usesGrok: Bool?
         var usesGitHub: Bool?
+        var place: WeatherPlace?
         var usesCalendar = false
         /// Optional like the one above. What is not in it is shown, also a calendar that was just added.
         var hiddenCalendars: Set<String>?
@@ -55,6 +56,8 @@ final class Dashboard {
     @ObservationIgnored private let usage: ClaudeUsage
     @ObservationIgnored private let grok: GrokUsage
     @ObservationIgnored private let gitHub = GitHubFeed()
+    @ObservationIgnored private let weather = WeatherFeed()
+    @ObservationIgnored private var weatherAsked: Date?
     @ObservationIgnored private var claudeReading: ClaudeFeed.Reading?
     @ObservationIgnored private let calendar = CalendarFeed()
     @ObservationIgnored private var stripe: StripeFeed?
@@ -115,6 +118,7 @@ final class Dashboard {
             every(.seconds(60)) { $0.readCalendar() },
             every(.seconds(5)) { await $0.readLinkFolder() },
             every(.seconds(300)) { await $0.readPulls() },
+            every(.seconds(30)) { if $0.session.isConnected { await $0.readWeather() } },
             every(.seconds(120)) { await $0.readStripe() },
             // The feed itself asks X only once a day, and once more when a month begins.
             every(.seconds(1_800)) { await $0.readX() },
@@ -140,7 +144,8 @@ final class Dashboard {
         async let stripe: Void = readStripe()
         async let x: Void = readX(isAsked: true)
         async let pulls: Void = readPulls()
-        _ = await (claude, stripe, x, pulls)
+        async let weather: Void = readWeather(isAsked: true)
+        _ = await (claude, stripe, x, pulls, weather)
         readGrok()
         readCalendar()
         let shown = snapshot.forHome
@@ -416,6 +421,24 @@ final class Dashboard {
             case .failure(let error): $0.pulls = ($0.pulls ?? .notConnected).failed((error as? FeedError)?.message ?? "GitHub did not answer")
             }
         }
+    }
+
+    // MARK: Weather
+
+    func places(_ name: String) async throws -> [WeatherPlace] { try await weather.places(name) }
+
+    func setPlace(_ place: WeatherPlace?) async {
+        choices.place = place
+        change { $0.weather = nil }
+        await readWeather(isAsked: true)
+    }
+
+    /// Open-Meteo has a new number every 15 minutes.
+    private func readWeather(isAsked: Bool = false) async {
+        guard let place = choices.place, isAsked || weatherAsked.map({ Date.now.timeIntervalSince($0) >= 900 }) ?? true else { return }
+        weatherAsked = .now
+        guard let read = try? await weather.read(place), choices.place == place else { return }
+        change { $0.weather = read }
     }
 
     // MARK: Home

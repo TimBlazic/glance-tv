@@ -68,6 +68,8 @@ import SwiftUI
             dashboard.page = page
             await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-\(name).png"))
         }
+        let weather = WeatherPage(dashboard: dashboard, name: "Vienna").frame(width: 744, height: 684).background(Color.panel).foregroundStyle(Color.paper).font(.text(16))
+        await picture(weather, folder.appending(path: "mac-weather.png"), after: .seconds(4))
         dashboard.page = .x
         dashboard.xSpending = XSpending(dollars: 1.98, isUsedUp: true, startsOver: Date(timeIntervalSince1970: 1_801_440_000))
         await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-x-limit.png"))
@@ -121,13 +123,13 @@ import SwiftUI
         dashboard.goals = []
     }
 
-    private static func picture(_ view: some View, _ file: URL) async {
+    private static func picture(_ view: some View, _ file: URL, after time: Duration = .milliseconds(400)) async {
         let host = NSHostingView(rootView: view)
         host.frame.size = host.fittingSize
         let window = NSWindow(contentRect: host.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: .darkAqua)
         window.contentView = host
-        try? await Task.sleep(for: .milliseconds(400))
+        try? await Task.sleep(for: time)
         guard let bitmap = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: Int(host.bounds.width * 2), pixelsHigh: Int(host.bounds.height * 2), bitsPerSample: 8, samplesPerPixel: 4,
             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0

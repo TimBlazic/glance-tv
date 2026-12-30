@@ -165,6 +165,7 @@ enum Demo {
     private static func usual(now: Date = .now) -> Snapshot {
         var snapshot = snapshot(now: now)
         snapshot.pulls = pulls(now: now)
+        snapshot.weather = Weather(celsius: 8, read: now)
         return snapshot
     }
 
@@ -178,6 +179,7 @@ enum Demo {
 
     static func long(now: Date = .now) -> Snapshot {
         var snapshot = snapshot(now: now)
+        snapshot.weather = Weather(celsius: -12.4, read: now)
         snapshot.pulls = .connected(updated: now, (0..<14).map {
             .init(id: "\($0)", title: "Move everything about invoices, receipts and reminders into one place and remove the old code for it", project: "a-project-with-a-very-long-name-indeed", number: 12_345 + $0, author: "someone-with-a-long-name", reason: .review, updated: now - 90_000)
         })

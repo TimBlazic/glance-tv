@@ -7,6 +7,7 @@ extension EnvironmentValues {
     @Entry var calendarSwitch = CalendarSwitch()
     /// Set while the Mac is away.
     @Entry var status: String?
+    @Entry var temperature: String?
 }
 
 struct Refreshing {
@@ -157,6 +158,19 @@ struct BackButton: View {
     }
 }
 
+/// With the temperature before it when a place is chosen.
+struct Time: View {
+    let now: Date
+    @Environment(\.temperature) private var temperature
+
+    var body: some View {
+        HStack(spacing: 20) {
+            if let temperature { Text(temperature) }
+            Text(now.clock)
+        }
+    }
+}
+
 /// The time at the top right, and under it what is wrong, if anything.
 struct Clock: View {
     let now: Date
@@ -165,7 +179,7 @@ struct Clock: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 0) {
-            Text(now.clock)
+            Time(now: now)
             ForEach([status, note].compactMap(\.self), id: \.self) { Text($0).opacity(0.64) }
         }
         .lineLimit(1)

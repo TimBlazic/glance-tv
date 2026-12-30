@@ -32,6 +32,7 @@ struct HomeView: View {
                 }
             }
             .environment(\.goBack) { back() }
+            .environment(\.temperature, snapshot.weather?.text(now: context.date))
             .animation(.easeOut(duration: 0.25), value: path)
         }
         .onChange(of: opening?.id, initial: true) { if opening != nil { (path, lastItem) = ([.sent], "sent") } }
