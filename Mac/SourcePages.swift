@@ -36,6 +36,13 @@ struct SourcesPage: View {
                         Text("Not found on this Mac").opacity(0.64)
                     }
                 }
+                row("GitHub", "Pull requests that wait for you", isOn: dashboard.usesGitHub, problem: shown.pulls?.problem) {
+                    if dashboard.hasGitHubCLI || dashboard.usesGitHub {
+                        toggle(dashboard.usesGitHub) { Task { await dashboard.setGitHub(!dashboard.usesGitHub) } }
+                    } else {
+                        Text("Install the GitHub CLI first").opacity(0.64)
+                    }
+                }
             }
             .padding(.top, 14)
         } footer: {

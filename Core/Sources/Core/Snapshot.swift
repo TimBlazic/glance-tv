@@ -39,6 +39,8 @@ public struct Snapshot: Codable, Equatable, Sendable {
     public var calendar: Source<[CalendarEvent]>
     /// The calendars to choose from. Their events are already chosen on the Mac.
     public var calendars: [SharedCalendar]?
+    /// Nil when it is not connected.
+    public var pulls: Source<[PullRequest]>?
     /// Nil for the standard one.
     public var home: HomeLayout?
     public var vision: Source<Vision>

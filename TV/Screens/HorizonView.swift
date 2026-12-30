@@ -17,6 +17,7 @@ struct HorizonView: View {
 
     private var ownURL: URL? { snapshot.ownBackground.flatMap(pictureURL.url) }
     private var showsOwn: Bool { background == .own && ownURL != nil }
+    private var pulls: [PullRequest] { snapshot.pulls?.value ?? [] }
     private var layout: HomeLayout { snapshot.home ?? .standard }
 
     var body: some View {
@@ -81,6 +82,7 @@ struct HorizonView: View {
         if let part = HomePart(rawValue: id) { return layout.shows(part) }
         return switch id {
         case "background": true
+        case "pulls": !pulls.isEmpty
         case "sent": !snapshot.sent.isEmpty
         case "pair": pairAgain != nil
         case "refresh": pairAgain == nil
@@ -149,6 +151,7 @@ struct HorizonView: View {
     private var buttons: some View {
         HStack(spacing: 14) {
             Button("Change background") { open(.background, "background") }.focused($focused, equals: "background")
+            if !pulls.isEmpty { Button("\(pulls.count) pull request\(pulls.count == 1 ? "" : "s")") { open(.pulls, "pulls") }.focused($focused, equals: "pulls") }
             if !snapshot.sent.isEmpty { Button("Sent to your TV") { open(.sent, "sent") }.focused($focused, equals: "sent") }
             if pairAgain != nil {
                 Button("Pair again") { asksToPair = true }.focused($focused, equals: "pair")

@@ -19,7 +19,7 @@ import XCTest
             ("earned,mrr,followers,views", 4), ("agents,earned,mrr,followers,views", 5), ("week,usage,agents,views,earned,vision", 6), ("week,agents,usage", 3),
             ("week,agents,usage,earned,mrr,followers,views,vision", 8), ("usage,week,earned,mrr,followers,views,vision", 7), ("mrr,week", 2),
         ]
-        for (home, count) in choices { check(nil, from: ["normal"], ["-home", home], count: count + 3) }
+        for (home, count) in choices { check(nil, from: ["normal"], ["-home", home], count: count + 4) }
     }
 
     /// Turned off on the Mac while it has focus, or while its screen is open.
@@ -217,6 +217,7 @@ import XCTest
     func testX() { check("x") }
     func testUsage() { check("usage") }
     func testVision() { check("vision") }
+    func testPulls() { check("pulls") }
     func testBackground() { check("background", from: ["normal"]) }
 
     /// A picture that is no longer in the app, or a photo that is not there, gives way to the first one.

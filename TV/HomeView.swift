@@ -2,7 +2,7 @@ import Core
 import SwiftUI
 
 enum Screen: Hashable {
-    case agents, agent(String), week, earned, vision, x, usage, background, sent
+    case agents, agent(String), week, earned, vision, x, usage, pulls, background, sent
 }
 
 struct HomeView: View {
@@ -58,6 +58,7 @@ struct HomeView: View {
         case .vision: VisionView(source: snapshot.vision, now: now)
         case .x: XView(source: snapshot.x, now: now)
         case .usage: UsageView(source: snapshot.usage, now: now)
+        case .pulls: PullsView(source: snapshot.pulls ?? .notConnected, now: now)
         case .background: BackgroundView(firstName: snapshot.firstName, own: snapshot.ownBackground, now: now)
         case .sent: SentView(latest: opening, links: snapshot.sent, now: now, player: player, opened: opened)
         }

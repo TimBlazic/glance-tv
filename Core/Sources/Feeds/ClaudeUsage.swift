@@ -36,8 +36,8 @@ public actor ClaudeUsage {
         self.file = file
         let home = URL.homeDirectory.path
         let places = ["\(home)/.local/bin/claude", "\(home)/.claude/local/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"]
-        if let path = places.first(where: { FileManager.default.isExecutableFile(atPath: $0) }) {
-            run = { arguments in await Self.launch(path, arguments, in: folder) }
+        if let path = Command.find(places) {
+            run = { await Command.run(path, $0, in: folder, environment: ["DISABLE_AUTOUPDATER": "1"])?.output }
         } else {
             run = nil
         }
@@ -124,28 +124,5 @@ public actor ClaudeUsage {
         let hasReport = lines.contains { $0.usage_report.rate_limits.exists && !$0.usage_report.rate_limits.limits.exists }
         let status = await run(["auth", "status"]).flatMap { JSON(data: $0) }
         return status?.loggedIn.raw as? Bool == false ? .signedOut : hasReport && !hasCost ? .refused(next: now) : .noAnswer
-    }
-
-    private static func launch(_ path: String, _ arguments: [String], in folder: URL) async -> Data? {
-        await withCheckedContinuation { done in
-            DispatchQueue.global(qos: .utility).async {
-                let process = Process(), output = Pipe()
-                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                process.executableURL = URL(filePath: path)
-                process.arguments = arguments
-                process.currentDirectoryURL = folder
-                process.environment = ["HOME": URL.homeDirectory.path, "USER": NSUserName(), "PATH": "/usr/bin:/bin:/opt/homebrew/bin:/usr/local/bin", "DISABLE_AUTOUPDATER": "1"]
-                process.standardInput = FileHandle.nullDevice
-                process.standardOutput = output
-                process.standardError = FileHandle.nullDevice
-                guard (try? process.run()) != nil else { return done.resume(returning: nil) }
-                let timeout = DispatchWorkItem { process.terminate() }
-                DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: timeout)
-                let data = try? output.fileHandleForReading.readToEnd()
-                process.waitUntilExit()
-                timeout.cancel()
-                done.resume(returning: data)
-            }
-        }
     }
 }

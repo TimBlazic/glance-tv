@@ -120,6 +120,7 @@ enum Demo {
         snapshot.x = .failing("X does not accept these keys", updated: nil, nil)
         snapshot.calendar = .failing("Calendar access was turned off", updated: nil, nil)
         snapshot.sent = []
+        snapshot.pulls = pulls(now: old).failed("Run gh auth login in Terminal")
         return snapshot
     }
 
@@ -157,12 +158,29 @@ enum Demo {
         case "empty": empty()
         case "long": long()
         case "none": nil
-        default: snapshot()
+        default: usual()
         }
+    }
+
+    private static func usual(now: Date = .now) -> Snapshot {
+        var snapshot = snapshot(now: now)
+        snapshot.pulls = pulls(now: now)
+        return snapshot
+    }
+
+    private static func pulls(now: Date) -> Source<[PullRequest]> {
+        .connected(updated: now, [
+            .init(id: "1", title: "Send receipts in the customer's language", project: "shop", number: 214, author: "maja", reason: .review, updated: now - 1_500),
+            .init(id: "2", title: "Remember the last open tab", project: "mobile-app", number: 88, reason: .ready, updated: now - 9_000),
+            .init(id: "3", title: "Load the price list twice as fast", project: "website", number: 41, reason: .checks, updated: now - 90_000),
+        ])
     }
 
     static func long(now: Date = .now) -> Snapshot {
         var snapshot = snapshot(now: now)
+        snapshot.pulls = .connected(updated: now, (0..<14).map {
+            .init(id: "\($0)", title: "Move everything about invoices, receipts and reminders into one place and remove the old code for it", project: "a-project-with-a-very-long-name-indeed", number: 12_345 + $0, author: "someone-with-a-long-name", reason: .review, updated: now - 90_000)
+        })
         snapshot.firstName = "Maximiliana"
         let text = "Every customer is moved and the old checkout has had no orders since Friday evening, so may I delete it together with its tables?"
         snapshot.agents = .connected(updated: now, Agents(questions: (1...3).map {
@@ -299,7 +317,7 @@ struct DemoHome: View {
     private static func path(_ name: String?) -> [Screen] {
         let screens: [String: [Screen]] = [
             "agents": [.agents], "agent": [.agents, .agent("1")], "week": [.week], "earned": [.earned], "vision": [.vision],
-            "x": [.x], "usage": [.usage], "background": [.background], "sent": [.sent],
+            "x": [.x], "usage": [.usage], "pulls": [.pulls], "background": [.background], "sent": [.sent],
         ]
         return name.flatMap { screens[$0] } ?? []
     }

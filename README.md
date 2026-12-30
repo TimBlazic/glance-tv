@@ -38,6 +38,12 @@ What you earned from Stripe in the last 7 days, this month, the last 3 months or
 
 ![Earnings of the month as a bar chart, with MRR and the latest payments](docs/tv-earnings.jpg)
 
+### Pull requests
+
+A button on the home screen says how many pull requests on GitHub wait for you. Open it to see why: someone wants your review, the checks failed, there are conflicts or it is ready to merge.
+
+![Three pull requests, each with the reason it waits](docs/tv-pulls.jpg)
+
 ### X
 
 Your followers, the new ones by day, the views on this month's posts, and your latest and best posts.
@@ -151,6 +157,7 @@ You connect everything in the Mac app, which explains each step.
 | Claude Code | Click Connect. Glance reads the session files in `~/.claude/projects`. | Free |
 | Claude limits | Run `claude auth login` once, then click Connect. Every 15 minutes Glance asks Claude Code for its own usage report. | Free, and takes nothing from your plan |
 | Grok Bot | Click Connect. Glance reads the weekly usage that the Grok Bot app saves on your Mac, and none of your chats. | Free |
+| GitHub | Install the [GitHub CLI](https://cli.github.com) and run `gh auth login` once, then click Connect. Every 5 minutes Glance asks it for your open pull requests. | Free |
 | Stripe | Paste a restricted key that can only read balance transaction sources, subscriptions and coupons. | Free |
 | Calendar | Allow access to your calendars and pick the ones to show. Google calendars work if you added the account to macOS. | Free |
 | X | Paste your username and the Bearer Token of your own developer app. | You pay X for each read. Glance reads once a day, counts the cost itself and never spends more than $2 a month. |
@@ -160,9 +167,9 @@ You connect everything in the Mac app, which explains each step.
 There is no server and no analytics.
 
 - Your keys stay in the Keychain of your Mac. The TV never gets them.
-- Glance doesn't read your Claude sign-in. It asks Claude Code, which uses its own.
-- The TV gets what it shows, including agents' questions, event names and post texts, over the encrypted connection. It keeps the last copy on the device.
-- The Mac app connects to Stripe and X if you set them up, and to YouTube or Apple for the title and picture of a link you send. Claude Code contacts Anthropic for the usage report.
+- Glance doesn't read your Claude sign-in. It asks Claude Code, which uses its own. It asks the GitHub CLI for pull requests in the same way.
+- The TV gets what it shows, including agents' questions, event names, post texts and titles of pull requests, over the encrypted connection. It keeps the last copy on the device.
+- The Mac app connects to Stripe and X if you set them up, and to YouTube or Apple for the title and picture of a link you send. Claude Code contacts Anthropic for the usage report, and the GitHub CLI contacts GitHub.
 - A shared window is not recorded, and you pick it again each time.
 
 ## Known limits
@@ -186,4 +193,4 @@ There is no server and no analytics.
 
 The code is under the MIT licence. The font Red Hat Display is under the SIL Open Font License, in `Shared/RedHatDisplay/OFL.txt`. The backgrounds were made for Glance from pictures of works in The Metropolitan Museum of Art, which are CC0. `CREDITS.md` lists each work.
 
-Glance is not affiliated with Apple, Anthropic, Stripe, X or YouTube.
+Glance is not affiliated with Apple, Anthropic, Stripe, X, GitHub or YouTube.

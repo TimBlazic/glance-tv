@@ -43,7 +43,8 @@ import Testing
         snapshot.home = layout
         #expect(try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(snapshot)) == snapshot)
         let old = #"{"made":0,"agents":{"notConnected":{}},"usage":{"notConnected":{}},"earnings":{"notConnected":{}},"x":{"notConnected":{}},"calendar":{"notConnected":{}},"vision":{"notConnected":{}},"sent":[]}"#
-        #expect(try JSONDecoder().decode(Snapshot.self, from: Data(old.utf8)).home == nil)
+        let opened = try JSONDecoder().decode(Snapshot.self, from: Data(old.utf8))
+        #expect(opened.home == nil && opened.pulls == nil)
     }
 
     @Test func movesStayInTheirArea() {

@@ -14,6 +14,7 @@ final class Dashboard {
         /// Optional, because choices saved by an older version do not have it.
         var usesLimits: Bool?
         var usesGrok: Bool?
+        var usesGitHub: Bool?
         var usesCalendar = false
         /// Optional like the one above. What is not in it is shown, also a calendar that was just added.
         var hiddenCalendars: Set<String>?
@@ -53,6 +54,7 @@ final class Dashboard {
     @ObservationIgnored private let claude: ClaudeFeed
     @ObservationIgnored private let usage: ClaudeUsage
     @ObservationIgnored private let grok: GrokUsage
+    @ObservationIgnored private let gitHub = GitHubFeed()
     @ObservationIgnored private var claudeReading: ClaudeFeed.Reading?
     @ObservationIgnored private let calendar = CalendarFeed()
     @ObservationIgnored private var stripe: StripeFeed?
@@ -112,6 +114,7 @@ final class Dashboard {
             every(.seconds(60)) { $0.readGrok() },
             every(.seconds(60)) { $0.readCalendar() },
             every(.seconds(5)) { await $0.readLinkFolder() },
+            every(.seconds(300)) { await $0.readPulls() },
             every(.seconds(120)) { await $0.readStripe() },
             // The feed itself asks X only once a day, and once more when a month begins.
             every(.seconds(1_800)) { await $0.readX() },
@@ -136,7 +139,8 @@ final class Dashboard {
         async let claude: Void = readLimits(isAsked: true)
         async let stripe: Void = readStripe()
         async let x: Void = readX(isAsked: true)
-        _ = await (claude, stripe, x)
+        async let pulls: Void = readPulls()
+        _ = await (claude, stripe, x, pulls)
         readGrok()
         readCalendar()
         let shown = snapshot.forHome
@@ -389,6 +393,29 @@ final class Dashboard {
         guard feed === x else { return }
         xSpending = spending
         change { $0.x = stats }
+    }
+
+    // MARK: GitHub
+
+    var usesGitHub: Bool { choices.usesGitHub ?? false }
+    var hasGitHubCLI: Bool { gitHub.isAvailable }
+
+    func setGitHub(_ isOn: Bool) async {
+        choices.usesGitHub = isOn
+        if isOn { await readPulls() } else { change { $0.pulls = nil } }
+    }
+
+    private func readPulls() async {
+        guard usesGitHub else { return }
+        let result: Result<[PullRequest], any Error>
+        do { result = .success(try await gitHub.read()) } catch { result = .failure(error) }
+        guard usesGitHub else { return }
+        change {
+            switch result {
+            case .success(let pulls): $0.pulls = .connected(updated: .now, pulls)
+            case .failure(let error): $0.pulls = ($0.pulls ?? .notConnected).failed((error as? FeedError)?.message ?? "GitHub did not answer")
+            }
+        }
     }
 
     // MARK: Home
