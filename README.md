@@ -34,9 +34,9 @@ How much of your Claude plan is used, over five hours and over the week, when it
 
 ### Earnings
 
-What you earned from Stripe in the last 7 days, this month, the last 3 months or this year, with MRR, subscribers and the latest payments.
+What you earned from Stripe in the last 7 days, 30 days or 3 months, or this year, with MRR, subscribers and the latest payments.
 
-![Earnings of the month as a bar chart, with MRR and the latest payments](docs/tv-earnings.jpg)
+![Earnings of the last 30 days as a bar chart, with MRR and the latest payments](docs/tv-earnings.jpg)
 
 ### Pull requests
 
@@ -46,7 +46,7 @@ A button on the home screen says how many pull requests on GitHub wait for you. 
 
 ### X
 
-Your followers, the new ones by day, the views on this month's posts, and your latest and best posts.
+Your followers, the new ones by day, the views on posts from the last 30 days, and your latest and best posts.
 
 ![Followers on X with new followers by day and the latest posts](docs/tv-x.jpg)
 
