@@ -80,11 +80,11 @@ struct EarnedView: View {
         PixelText(period.total.main, size: 280, glows: true).placed(x: 80, y: 146, width: 1500)
         VStack(alignment: .leading, spacing: 0) {
             if let others = period.total.others { Text(others) }
-            if let comparison = period.comparison(now: now) { Text(comparison) }
+            if let comparison = period.comparison { Text(comparison) }
         }
         .placed(x: 80, y: 414)
 
-        let bars = period.shownBars(now: now), currency = period.total.first?.currency ?? "EUR"
+        let bars = period.bars, currency = period.total.first?.currency ?? "EUR"
         if bars.contains(where: { $0 > 0 }) {
             let block = Self.block(for: bars.max() ?? 0, currency: currency)
             let width = min(122, (1048 - CGFloat(bars.count - 1) * 16) / CGFloat(bars.count))
@@ -168,7 +168,7 @@ private extension Earnings.Period.Kind {
     var label: String {
         switch self {
         case .week: "Last 7 days"
-        case .month: "This month"
+        case .month: "Last 30 days"
         case .quarter: "Last 3 months"
         case .year: "This year"
         }
@@ -176,21 +176,17 @@ private extension Earnings.Period.Kind {
 }
 
 private extension Earnings.Period {
-    func comparison(now: Date) -> String? {
+    var comparison: String? {
         guard let total = total.first ?? before.first.map({ Money(minorUnits: 0, currency: $0.currency) }),
               let before = before.first(where: { $0.currency == total.currency }) else { return nil }
         let difference = total.minorUnits - before.minorUnits
         let then = switch kind {
         case .week: "the 7 days before"
-        case .month: "at this point in \(Calendar.current.date(byAdding: .month, value: -1, to: start)!.formatted(.dateTime.month(.wide).locale(.app)))"
+        case .month: "the 30 days before"
         case .quarter: "the 3 months before"
         case .year: "at this point last year"
         }
         if difference == 0 { return "The same as \(then)" }
         return "\(Money(minorUnits: abs(difference), currency: total.currency).formatted()) \(difference > 0 ? "more" : "less") than \(then)"
-    }
-
-    func shownBars(now: Date) -> [Int] {
-        kind == .month ? Array(bars.prefix(Calendar.current.component(.day, from: now))) : bars
     }
 }

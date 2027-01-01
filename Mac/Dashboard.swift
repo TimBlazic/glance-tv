@@ -120,7 +120,7 @@ final class Dashboard {
             every(.seconds(300)) { await $0.readPulls() },
             every(.seconds(30)) { if $0.session.isConnected { await $0.readWeather() } },
             every(.seconds(120)) { await $0.readStripe() },
-            // The feed itself asks X only once a day, and once more when a month begins.
+            // The feed itself asks X only once a day.
             every(.seconds(1_800)) { await $0.readX() },
             Task { [weak self] in
                 for await _ in NotificationCenter.default.notifications(named: .EKEventStoreChanged).map({ _ in }) { self?.readCalendar() }

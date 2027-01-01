@@ -37,22 +37,12 @@ import Testing
         #expect(stats.bestPosts(since: Date(timeIntervalSinceReferenceDate: -2)).map(\.id) == ["old", "new"])
     }
 
-    @Test func anEarlierMonthIsNotThisOne() throws {
-        func calendar(_ zone: String) throws -> Calendar {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = try #require(TimeZone(identifier: zone))
-            return calendar
-        }
-        let start = try Date("2026-12-31T23:00:00Z", strategy: .iso8601), day: TimeInterval = 86_400
+    @Test func viewsThatAreTooOldAreNotShown() {
+        let now = Date(timeIntervalSinceReferenceDate: 800_000_000), day: TimeInterval = 86_400
         var stats = XStats(name: "Ana", handle: "ana", followers: 1)
-        #expect(stats.month(now: start) == nil)
-        stats.month = .init(start: start, views: 5, posts: 1, updated: start)
-        // From a Mac in Ljubljana, shown there and on both sides of it.
-        for zone in ["Europe/Ljubljana", "America/Los_Angeles", "Pacific/Auckland"] {
-            #expect(stats.month(now: start + 15 * day, calendar: try calendar(zone))?.views == 5)
-            #expect(stats.month(now: start + 32 * day, calendar: try calendar(zone)) == nil)
-        }
-        #expect(stats.month(now: start + 31 * day, calendar: try calendar("Europe/Ljubljana")) == nil)
+        #expect(stats.recent(now: now) == nil)
+        stats.recent = .init(views: 5, posts: 1, updated: now)
+        #expect(stats.recent(now: now + 6 * day)?.views == 5 && stats.recent(now: now + 7 * day) == nil)
     }
 
     @Test func snapshotSurvivesEncoding() throws {

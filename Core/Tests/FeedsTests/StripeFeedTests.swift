@@ -70,9 +70,10 @@ import Testing
             paid(day(2030, 4, 3), 40), paid(day(2030, 4, 20), 1_000), paid(day(2029, 5, 1), 5),
         ], first: "EUR", now: now, calendar: calendar)
         let earnings = Earnings(periods: periods, recurring: [], subscribers: 0, latest: [])
-        #expect(earnings.month == [Money(minorUnits: 110, currency: "EUR"), Money(minorUnits: 7, currency: "USD")])
+        #expect(earnings.month == [Money(minorUnits: 1_110, currency: "EUR"), Money(minorUnits: 7, currency: "USD")])
         #expect(earnings[.month]?.before == [Money(minorUnits: 40, currency: "EUR")])
-        #expect(earnings[.month]?.bars.count == 31 && earnings[.month]?.bars[0] == 10 && earnings[.month]?.bars[9] == 100)
+        #expect(earnings[.month]?.start == day(2030, 4, 11) && earnings[.month]?.bars.count == 30)
+        #expect(earnings[.month]?.bars[9] == 1_000 && earnings[.month]?.bars[20] == 10 && earnings[.month]?.bars[29] == 100)
         #expect(earnings[.week]?.bars == [0, 0, 0, 0, 0, 0, 100])
         #expect(earnings[.year]?.bars.count == 12 && earnings[.year]?.bars[3] == 1_040)
         #expect(earnings[.year]?.before == [Money(minorUnits: 5, currency: "EUR")])

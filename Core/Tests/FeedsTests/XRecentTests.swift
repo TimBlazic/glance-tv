@@ -53,7 +53,7 @@ private final class FakeX: Sendable {
     }
 }
 
-@Suite final class XMonthTests {
+@Suite final class XRecentTests {
     private let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString)/x.json")
     private let account = XAccount(name: "ana", token: "made-up")!
     private let day: TimeInterval = 86_400
@@ -79,30 +79,30 @@ private final class FakeX: Sendable {
         (0..<count).map { .init(id: "\($0)", date: january + Double($0) * hours * 3_600, views: views) }
     }
 
-    @Test func addsUpTheMonthOverManyPages() async {
-        let x = FakeX(posts(45, every: 6) + [.init(id: "old", date: january - 1, views: 9_000)])
+    @Test func addsUpThirtyDaysOverManyPages() async {
+        let x = FakeX(posts(45, every: 6) + [.init(id: "old", date: january - 9 * day - 1, views: 9_000)])
         let now = january + 20 * day
-        let month = await read(x, now).value?.month
-        #expect(month == .init(start: january, views: 450, posts: 45, updated: now))
+        #expect(await read(x, now).value?.recent == .init(views: 450, posts: 45, updated: now))
         #expect(x.timelines.map { $0.value("max_results") } == ["5", "20", "20", "20"])
-        #expect(x.timelines.last?.value("start_time") == "2027-01-01T00:00:00Z")
+        #expect(x.timelines.last?.value("start_time") == "2026-12-23T00:00:00Z")
         #expect(x.timelines.last?.value("exclude") == "retweets,replies")
         #expect(x.cost == 10 + 45 * 5)
     }
 
-    @Test func aSmallMonthNeedsOnlyTheLatestPosts() async {
-        let x = FakeX(posts(3, every: 24) + (1...9).map { .init(id: "old \($0)", date: january - Double($0) * day, views: 9_000) })
-        #expect(await read(x, january + 10 * day).value?.month?.views == 30)
+    @Test func fewPostsNeedOnlyTheLatestOnes() async {
+        let x = FakeX(posts(3, every: 24) + (1...9).map { .init(id: "old \($0)", date: january - Double(19 + $0) * day, views: 9_000) })
+        #expect(await read(x, january + 10 * day).value?.recent?.views == 30)
         #expect(x.timelines.count == 1)
     }
 
-    @Test func theMonthStartsInTheTimeZoneOfTheMac() async throws {
+    @Test func theDaysAreThoseOfTheMac() async throws {
         var ljubljana = Calendar(identifier: .gregorian)
         ljubljana.timeZone = try #require(TimeZone(identifier: "Europe/Ljubljana"))
-        // The first one is still from December there, the second one already from January.
-        let x = FakeX([.init(id: "1", date: january - 3_601, views: 1), .init(id: "2", date: january - 3_600, views: 20)])
-        let month = await read(x, january + 2 * day, ljubljana).value?.month
-        #expect(month?.views == 20 && month?.posts == 1 && month?.start == january - 3_600)
+        // Midnight there, 29 days before the day of the reading.
+        let start = january - 27 * day - 3_600
+        let x = FakeX([.init(id: "1", date: start - 1, views: 1), .init(id: "2", date: start, views: 20)])
+        let recent = await read(x, january + 2 * day, ljubljana).value?.recent
+        #expect(recent?.views == 20 && recent?.posts == 1)
     }
 
     @Test func aDayReadsThreeDaysAndKeepsTheOtherCounts() async {
@@ -115,11 +115,11 @@ private final class FakeX: Sendable {
         let fresh = stats?.posts.filter { $0.read == next } ?? []
         #expect(fresh.map(\.views) == [1_000, 1_000, 1_000, 1_000, 1_000])
         #expect(stats?.posts.first { $0.id == "0" }?.read == first)
-        #expect(stats?.month == .init(start: january, views: 5_250, posts: 30, updated: next))
+        #expect(stats?.recent == .init(views: 5_250, posts: 30, updated: next))
         #expect(x.timelines.count - before <= 2)
     }
 
-    @Test func everyWeekTheWholeMonthIsReadAgain() async {
+    @Test func everyWeekAllOfItIsReadAgain() async {
         let x = FakeX(posts(20, every: 12))
         let first = january + 10 * day
         _ = await read(x, first)
@@ -127,40 +127,38 @@ private final class FakeX: Sendable {
             $0.posts.removeAll { $0.id == "3" }
             for index in $0.posts.indices { $0.posts[index].views = 1_000 }
         }
-        for later in 1..<7 { #expect(await read(x, first + Double(later) * day).value?.month?.posts == 20) }
+        for later in 1..<7 { #expect(await read(x, first + Double(later) * day).value?.recent?.posts == 20) }
         // By then somebody deleted one of them.
-        #expect(await read(x, first + 7 * day).value?.month?.views == 19 * 1_000)
+        #expect(await read(x, first + 7 * day).value?.recent?.views == 19 * 1_000)
     }
 
     @Test func aMacThatWasOffCatchesUp() async {
         let x = FakeX(posts(60, every: 12))
         _ = await read(x, january + 10 * day)
-        #expect(await read(x, january + 16 * day).value?.month?.posts == 33)
+        #expect(await read(x, january + 16 * day).value?.recent?.posts == 33)
     }
 
-    @Test func aNewMonthStartsFromNothing() async throws {
-        var newYork = Calendar(identifier: .gregorian)
-        newYork.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    @Test func oldPostsFallOutWithoutAskingX() async {
         let x = FakeX(posts(62, every: 12))
-        let evening = january + 31 * day + 3_600
-        #expect(await read(x, evening, newYork).value?.month?.posts == 61)
-        // Midnight there comes hours after the UTC day began, and does not wait for the next one.
-        let february = january + 31 * day + 5 * 3_600, profiles = x.state.withLock { $0.profiles }
-        let month = await read(x, february, newYork).value?.month
-        #expect(month == .init(start: february, views: 0, posts: 0, updated: february))
-        #expect(x.state.withLock { $0.profiles } == profiles)
-        let asked = x.timelines.count
-        _ = await read(x, february + 1_800, newYork)
-        #expect(x.timelines.count == asked)
+        let evening = january + 30 * day + 23 * 3_600
+        #expect(await read(x, evening).value?.recent == .init(views: 600, posts: 60, updated: evening))
+        let offline = XFeed(account: account, file: file) { _ in throw FeedError.offline }
+        #expect(await offline.read(now: evening + 2 * 3_600, calendar: .utc).value?.recent == .init(views: 580, posts: 58, updated: evening))
     }
 
-    @Test func lastMonthIsNotShownWhenTheNewOneCannotBeRead() async {
-        let x = FakeX(posts(10, every: 24))
-        #expect(await read(x, january + 20 * day).value?.month != nil)
+    @Test func aNewCalendarMonthChangesNothing() async {
+        let x = FakeX(posts(62, every: 12))
+        #expect(await read(x, january + 30 * day + 23 * 3_600).value?.recent?.posts == 60)
+        #expect(await read(x, january + 31 * day + 3_600).value?.recent?.posts == 58)
+    }
+
+    @Test func oldNumbersAreNotShownAsTheLastThirtyDays() async {
+        let x = FakeX(posts(10, every: 24)), later = january + 32 * day
+        #expect(await read(x, january + 20 * day).value?.recent != nil)
         let offline = XFeed(account: account, file: file) { _ in throw FeedError.offline }
-        let source = await offline.read(now: january + 32 * day, calendar: .utc)
-        #expect(source.value?.followers == 100 && source.value?.month == nil)
-        #expect(await read(x, january + 32 * day + 1_800).value?.month?.posts == 0)
+        let source = await offline.read(now: later, calendar: .utc)
+        #expect(source.value?.followers == 100 && source.value?.recent(now: later) == nil)
+        #expect(await read(x, later + 1_800).value?.recent(now: later + 1_800)?.posts == 7)
     }
 
     @Test func refreshReadsTheProfileAndFivePosts() async {
@@ -168,7 +166,7 @@ private final class FakeX: Sendable {
         _ = await read(x, january + 14 * day)
         x.edit { $0.posts.append(.init(id: "new", date: $0.now + 60, views: 7)); $0.requests = [] }
         let now = january + 14 * day + 3_600
-        #expect(await refresh(x, now).value?.month == .init(start: january, views: 297, posts: 30, updated: now))
+        #expect(await refresh(x, now).value?.recent == .init(views: 297, posts: 30, updated: now))
         #expect(x.state.withLock { $0.requests.count } == 2 && x.timelines.first?.value("max_results") == "5")
     }
 
@@ -176,7 +174,7 @@ private final class FakeX: Sendable {
         let x = FakeX(posts(60, every: 4))
         _ = await read(x, january + 5 * day)
         _ = await refresh(x, january + 6 * day)
-        #expect(await read(x, january + 6 * day + 3_600).value?.month?.posts == 37)
+        #expect(await read(x, january + 6 * day + 3_600).value?.recent?.posts == 37)
     }
 
     @Test func thingsCountOncePerUTCDay() async {
@@ -208,19 +206,18 @@ private final class FakeX: Sendable {
         #expect(await feed(x).spending(now: january + 30 * day).isUsedUp)
 
         let february = await read(x, january + 31 * day + 60)
-        #expect(february.problem == nil && february.value?.month?.posts == 0)
+        #expect(february.problem == nil && february.value?.followers == 100)
     }
 
-    @Test func aHugeMonthStopsBeforeTheLimitAndHasNoTotal() async {
-        let x = FakeX(posts(700, every: 0.5))
-        let source = await read(x, january + 20 * day)
-        #expect((1_801...1_890).contains(x.cost))
-        #expect(source.value?.month == nil && source.value?.followers == 100)
-        // The few cents that are left go to the latest posts, then only the profile is read.
-        _ = await read(x, january + 21 * day)
-        let asked = x.timelines.count, last = await read(x, january + 22 * day)
-        #expect(last.problem == "This month's $2 for X is used up" && last.updated == january + 22 * day)
-        #expect(x.timelines.count == asked && x.state.withLock { $0.profiles } == 3)
+    @Test func aHugeNumberOfPostsHasNoTotalButKeepsTheLatest() async {
+        let x = FakeX(posts(1_500, every: 0.5))
+        for later in 0..<11 {
+            let now = january + Double(20 + later) * day, source = await read(x, now)
+            #expect(source.value?.recent == nil && source.value?.followers == 100)
+            #expect(source.value?.latestPosts.first?.date == now)
+            #expect(x.cost <= 2_000)
+        }
+        #expect(x.cost > 1_800)
     }
 
     @Test func nothingIsAskedWhenEverythingIsSpent() async throws {
@@ -272,7 +269,7 @@ private final class FakeX: Sendable {
         let stats = await read(x, now + 3_600).value
         #expect(stats?.days.map(\.followers) == [80, 90])
         #expect(stats?.posts.last?.id == "old")
-        #expect(stats?.month?.views == 30)
+        #expect(stats?.recent?.views == 30)
         #expect(x.state.withLock { $0.profiles } == 0)
     }
 }

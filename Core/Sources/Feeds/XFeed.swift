@@ -17,18 +17,17 @@ public struct XAccount: Codable, Equatable, Sendable {
 
 /// Asks the official API for one profile and its latest posts. X charges for what it sends, so it asks once per UTC day, keeps the answers and stops at a monthly limit.
 public actor XFeed {
-    /// The posts published in one month of this Mac's calendar.
-    struct Month: Codable {
+    /// The posts published in the last 30 days of this Mac's calendar.
+    struct Recent: Codable {
         struct Count: Codable {
             var views: Int
-            var read: Date
+            var date: Date
         }
 
-        var start: Date
         var posts: [String: Count] = [:]
         /// Every post published before this is known.
         var seen: Date?
-        /// When the whole month was read last.
+        /// When all 30 days were read last.
         var full: Date?
     }
 
@@ -39,9 +38,8 @@ public actor XFeed {
         var problem: String?
         var updated: Date?
         var stats: XStats?
-        var month: Month?
-        /// The month that was asked for, also when X did not answer.
-        var monthAsked: Date?
+        /// Nil until they were asked for, also when X did not answer.
+        var recent: Recent?
     }
 
     static let usedUp = FeedError.refused("This month's $\(XSpending.limit) for X is used up")
@@ -68,11 +66,9 @@ public actor XFeed {
 
     /// The one check when the person connects. Nothing is kept unless X answers.
     public func connect(now: Date = .now, calendar: Calendar = .current) async throws -> Source<XStats> {
-        let month = calendar.dateInterval(of: .month, for: now)!.start
-        try await ask(now, month, everything: true)
+        try await ask(now, XStats.Recent.start(now: now, calendar: calendar), everything: true)
         guard store.updated == now else { throw Self.usedUp }
         store.asked = now
-        store.monthAsked = month
         store.problem = nil
         lastAnswer = now
         save()
@@ -80,11 +76,12 @@ public actor XFeed {
     }
 
     public func read(now: Date = .now, calendar: Calendar = .current) async -> Source<XStats> {
-        let month = calendar.dateInterval(of: .month, for: now)!.start
-        if isDue(now, month) { await askOnce(now, month) }
+        let start = XStats.Recent.start(now: now, calendar: calendar)
+        if isDue(now) { await askOnce(now, start) }
         var stats = store.stats
-        if let known = store.month, known.start == month, known.full != nil, let seen = known.seen {
-            stats?.month = .init(start: month, views: known.posts.values.reduce(0) { $0 + $1.views }, posts: known.posts.count, updated: seen)
+        if let known = store.recent, known.full != nil, let seen = known.seen {
+            let posts = known.posts.values.filter { $0.date >= start }
+            stats?.recent = .init(views: posts.reduce(0) { $0 + $1.views }, posts: posts.count, updated: seen)
         }
         if let problem = store.problem { return .failing(problem, updated: store.updated, stats) }
         if budget.spending(now: now).isUsedUp { return .failing(Self.usedUp.message, updated: store.updated, stats) }
@@ -94,34 +91,33 @@ public actor XFeed {
 
     /// When the person asks. X charges the same profile and post only once per UTC day, so this costs next to nothing.
     public func refresh(now: Date = .now, calendar: Calendar = .current) async -> Source<XStats> {
-        let month = calendar.dateInterval(of: .month, for: now)!.start
         if !isAsking, lastAnswer.map({ now.timeIntervalSince($0) >= 60 }) ?? true {
-            await askOnce(now, month, everything: true, onlyLatest: !isDue(now, month))
+            await askOnce(now, XStats.Recent.start(now: now, calendar: calendar), everything: true, onlyLatest: !isDue(now))
         }
         return await read(now: now, calendar: calendar)
     }
 
-    /// Once per UTC day, and when a new month begins here in the middle of one.
-    private func isDue(_ now: Date, _ month: Date) -> Bool {
-        store.asked.map { !Calendar.utc.isDate($0, inSameDayAs: now) } ?? true || (store.month?.start != month && store.monthAsked != month)
+    /// Once per UTC day, and once more after an update from a version that did not count 30 days.
+    private func isDue(_ now: Date) -> Bool {
+        store.asked.map { !Calendar.utc.isDate($0, inSameDayAs: now) } ?? true || store.recent == nil
     }
 
-    private func askOnce(_ now: Date, _ month: Date, everything: Bool = false, onlyLatest: Bool = false) async {
+    private func askOnce(_ now: Date, _ start: Date, everything: Bool = false, onlyLatest: Bool = false) async {
         guard !isAsking else { return }
         isAsking = true
         defer { isAsking = false }
-        let before = (store.asked, store.monthAsked)
+        let before = (store.asked, store.recent)
         // Written down first: a crash must not lead to a second request on the same day.
         store.asked = now
-        store.monthAsked = month
+        store.recent = store.recent ?? Recent()
         save()
         do {
-            try await ask(now, month, everything: everything, onlyLatest: onlyLatest)
+            try await ask(now, start, everything: everything, onlyLatest: onlyLatest)
             store.problem = nil
             lastAnswer = now
         } catch let error as FeedError {
             // X sent nothing, so nothing was charged and it may try again.
-            if [.offline, Self.noCredits].contains(error) { (store.asked, store.monthAsked) = before } else { lastAnswer = now }
+            if [.offline, Self.noCredits].contains(error) { (store.asked, store.recent) = before } else { lastAnswer = now }
             store.problem = error.message
         } catch {
             store.problem = "X could not be read"
@@ -130,7 +126,7 @@ public actor XFeed {
     }
 
     /// Leaves out what the budget does not allow.
-    private func ask(_ now: Date, _ month: Date, everything: Bool = false, onlyLatest: Bool = false) async throws {
+    private func ask(_ now: Date, _ start: Date, everything: Bool = false, onlyLatest: Bool = false) async throws {
         // A second try on the same day needs only the posts.
         if everything || store.id == nil || !(store.updated.map { Calendar.utc.isDate($0, inSameDayAs: now) } ?? false), budget.take(.profile, now: now) {
             let found = try await get("users/by/username/\(account.name)", ["user.fields": "public_metrics"], .profile, now)
@@ -146,18 +142,19 @@ public actor XFeed {
             store.stats = stats
             store.updated = now
         }
-        if let id = store.id { try await askPosts(id, now, month, onlyLatest: onlyLatest) }
+        if let id = store.id { try await askPosts(id, now, start, onlyLatest: onlyLatest) }
     }
 
-    /// The latest five, then everything since three days ago, or since the start of the month once a week.
+    /// The latest five, then everything since three days ago, or all 30 days once a week.
     private func askPosts(_ id: String, _ now: Date, _ start: Date, onlyLatest: Bool) async throws {
-        var month = store.month.flatMap { $0.start == start ? $0 : nil } ?? Month(start: start)
-        store.month = month
-        let isFull = !onlyLatest && (month.full.map {
-            Calendar.utc.dateComponents([.day], from: Calendar.utc.startOfDay(for: $0), to: now).day! >= 7 && budget.canReread(month.posts.count, now: now)
+        var recent = store.recent ?? Recent()
+        recent.posts = recent.posts.filter { $0.value.date >= start }
+        store.recent = recent
+        let isFull = !onlyLatest && (recent.full.map {
+            Calendar.utc.dateComponents([.day], from: Calendar.utc.startOfDay(for: $0), to: now).day! >= 7 && budget.canReread(recent.posts.count, now: now)
         } ?? true)
         // A Mac that was off for longer than three days catches up.
-        let known = month.seen ?? start
+        let known = max(recent.seen ?? start, start)
         let since = onlyLatest ? known : min(now - 3 * 86_400, isFull ? start : known)
 
         // Five is the fewest X allows.
@@ -167,21 +164,22 @@ public actor XFeed {
             let size = budget.canTake(.posts(20), now: now) ? 20 : 5
             var next: String?, asked: Set<String> = []
             repeat {
-                guard let page = try await page(id, size, since: since, next: next, now: now) else { return }
+                // Catching up must not use up what the next days need.
+                guard budget.canReread(size, now: now), let page = try await page(id, size, since: since, next: next, now: now) else { return }
                 ids.formUnion(page.ids)
                 next = page.next
             } while next.map { asked.insert($0).inserted } ?? false
             isComplete = next == nil
         }
-        guard isComplete, let found = store.month else { return }
-        month = found
-        month.seen = now
+        guard isComplete, let found = store.recent else { return }
+        recent = found
+        recent.seen = now
         if isFull {
-            month.full = now
+            recent.full = now
             // What is missing now was deleted.
-            month.posts = month.posts.filter { ids.contains($0.key) }
+            recent.posts = recent.posts.filter { ids.contains($0.key) }
         }
-        store.month = month
+        store.recent = recent
     }
 
     /// Nil when it could pass the monthly limit.
@@ -204,9 +202,7 @@ public actor XFeed {
         let ids = Set(new.map(\.id))
         let kept = (store.stats?.posts ?? []).filter { !ids.contains($0.id) }
         store.stats?.posts = Array((new + kept).sorted { $0.date > $1.date }.prefix(100))
-        if let start = store.month?.start {
-            for post in new where post.date >= start { store.month?.posts[post.id] = .init(views: post.views, read: now) }
-        }
+        for post in new { store.recent?.posts[post.id] = .init(views: post.views, date: post.date) }
         return (ids, new.map(\.date).min(), answer.meta.next_token.string)
     }
 

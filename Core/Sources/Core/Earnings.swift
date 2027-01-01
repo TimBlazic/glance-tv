@@ -2,6 +2,7 @@ import Foundation
 
 public struct Earnings: Codable, Equatable, Sendable {
     public struct Period: Codable, Equatable, Sendable {
+        /// A month is the last 30 days.
         public enum Kind: String, Codable, CaseIterable, Sendable { case week, month, quarter, year }
 
         public var kind: Kind
@@ -9,7 +10,7 @@ public struct Earnings: Codable, Equatable, Sendable {
         /// One amount per currency.
         public var total: [Money]
         public var before: [Money]
-        /// One bar per day, week or month, in the first currency of the total.
+        /// One bar per day, week or calendar month, in the first currency of the total.
         public var bars: [Int]
 
         public init(kind: Kind, start: Date, total: [Money], before: [Money], bars: [Int]) {

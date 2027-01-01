@@ -112,7 +112,7 @@ struct HorizonView: View {
         case .agents:
             item(part, CardButtonStyle(corners: .all(26))) { agents(place.size) }
         case .earned:
-            item(part) { number("Earned this month", earnings.value?.month.main, size, detail: earnings.value?.month.others, problem: earnings.problem).sized(place) }
+            item(part) { number("Earned in 30 days", earnings.value?.month.main, size, detail: earnings.value?.month.others, problem: earnings.problem).sized(place) }
         case .mrr:
             item(part) { number("MRR", earnings.value?.recurring.main, size, detail: earnings.value?.recurring.others, problem: earnings.problem).sized(place) }
         case .followers:
@@ -216,14 +216,14 @@ struct HorizonView: View {
     }
 
     private func views(_ size: CGFloat, lines: Int) -> some View {
-        let month = snapshot.x.value?.month(now: now)
+        let recent = snapshot.x.value?.recent(now: now)
         return VStack(alignment: .leading, spacing: 14) {
-            Text("Views on this month's posts").lineLimit(lines).minimumScaleFactor(0.8).frame(height: HomePlan.line * CGFloat(lines), alignment: .bottomLeading)
-            if let month, month.posts > 0 {
-                PixelText(month.views.grouped, size: size, glows: true)
-            } else if month != nil {
+            Text("Views on posts, last 30 days").lineLimit(lines).minimumScaleFactor(0.8).frame(height: HomePlan.line * CGFloat(lines), alignment: .bottomLeading)
+            if let recent, recent.posts > 0 {
+                PixelText(recent.views.grouped, size: size, glows: true)
+            } else if recent != nil {
                 PixelText("-", size: size, glows: true)
-                Text("No posts yet this month").lineLimit(2).fixedSize(horizontal: false, vertical: true).opacity(0.64).padding(.top, -22)
+                Text("No posts in 30 days").lineLimit(2).fixedSize(horizontal: false, vertical: true).opacity(0.64).padding(.top, -22)
             } else {
                 Text(snapshot.x.problem ?? (snapshot.x.value == nil ? "Not connected" : "Waiting for X")).lineLimit(3).opacity(0.64)
             }

@@ -80,7 +80,7 @@ import SwiftUI
                 periods: [.init(kind: .month, start: start, total: [Money(minorUnits: 421_000, currency: "EUR")], before: [], bars: [])],
                 recurring: [Money(minorUnits: 186_000, currency: "EUR")], subscribers: 62, latest: []
             ))
-            $0.x = .connected(updated: .now, XStats(name: "Demo", handle: "demo", followers: 2_431, month: .init(start: start, views: 104_380, posts: 9, updated: .now)))
+            $0.x = .connected(updated: .now, XStats(name: "Demo", handle: "demo", followers: 2_431, recent: .init(views: 104_380, posts: 9, updated: .now)))
         }
         await picture(SetupView(dashboard: dashboard), folder.appending(path: "mac-home.png"))
         await drawGoals(dashboard, to: folder)

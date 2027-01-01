@@ -50,7 +50,7 @@ struct XView: View {
 
     /// The posts can be older than the followers.
     private var olderPosts: String {
-        guard !refresh.isRunning, let read = source.value?.month(now: now)?.updated, let updated = source.updated, !Calendar.current.isDate(read, inSameDayAs: updated) else { return "" }
+        guard !refresh.isRunning, let read = source.value?.recent(now: now)?.updated, let updated = source.updated, !Calendar.current.isDate(read, inSameDayAs: updated) else { return "" }
         return ". Posts read \(read.dayAndMonth)"
     }
 
@@ -90,24 +90,23 @@ struct XView: View {
     }
 
     private func posts(_ stats: XStats) -> some View {
-        let calendar = Calendar.current
         let week = stats.posts.filter { $0.date > now - 7 * 86_400 }
-        let best = stats.bestPosts(since: calendar.dateInterval(of: .month, for: now)!.start)
+        let best = stats.bestPosts(since: XStats.Recent.start(now: now))
         return VStack(alignment: .leading, spacing: 0) {
-            let month = stats.month(now: now)
+            let recent = stats.recent(now: now)
             HStack(alignment: .top, spacing: 20) {
-                number(month?.posts == 0 ? "No posts yet this month" : "Views on this month's posts", month.flatMap { $0.posts == 0 ? nil : $0.views })
+                number(recent?.posts == 0 ? "No posts in 30 days" : "Views on posts, 30 days", recent.flatMap { $0.posts == 0 ? nil : $0.views })
                 Spacer(minLength: 0)
-                number("This week's", week.reduce(0) { $0 + $1.views }).layoutPriority(-1)
+                number("Last 7 days", week.reduce(0) { $0 + $1.views }).layoutPriority(-1)
             }
             HStack(spacing: 8) {
                 tab("Latest", isOn: !showsBest) { showsBest = false }
-                tab("Best this month", isOn: showsBest) { showsBest = true }
+                tab("Best in 30 days", isOn: showsBest) { showsBest = true }
             }
             .padding(EdgeInsets(top: 34, leading: 0, bottom: 18, trailing: 0))
             let shown = (showsBest ? best : stats.latestPosts).prefix(3)
             ForEach(shown) { PostRow(post: $0).padding(.vertical, 14).overlay(alignment: .top) { Color.paper.opacity(0.15).frame(height: 1) } }
-            if shown.isEmpty { Text(showsBest ? "No posts this month yet" : "No posts yet").opacity(0.64) }
+            if shown.isEmpty { Text(showsBest ? "No posts in 30 days" : "No posts yet").opacity(0.64) }
         }
         .padding(EdgeInsets(top: 34, leading: 38, bottom: 0, trailing: 38))
         .frame(width: 620, height: 628, alignment: .topLeading)

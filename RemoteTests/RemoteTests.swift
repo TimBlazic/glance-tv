@@ -58,10 +58,10 @@ import XCTest
         app.launch()
         XCTAssert(app.buttons.firstMatch.waitForExistence(timeout: 20))
         sleep(1)
-        XCTAssert(label.hasPrefix("Views on this month's posts"), label)
+        XCTAssert(label.hasPrefix("Views on posts, last 30 days"), label)
         press(.select)
-        XCTAssert(app.buttons["Best this month"].waitForExistence(timeout: 5))
-        XCTAssert(press(.menu).hasPrefix("Views on this month's posts"), label)
+        XCTAssert(app.buttons["Best in 30 days"].waitForExistence(timeout: 5))
+        XCTAssert(press(.menu).hasPrefix("Views on posts, last 30 days"), label)
     }
 
     /// Goes round the home screen, opens everything and expects to come back to the same place.

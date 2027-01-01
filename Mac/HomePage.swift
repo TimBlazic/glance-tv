@@ -93,7 +93,7 @@ private extension HomePart {
     var name: String {
         switch self {
         case .agents: "Agents"
-        case .earned: "Earned this month"
+        case .earned: "Earned in 30 days"
         case .mrr: "MRR"
         case .followers: "Followers"
         case .views: "Views"
@@ -106,7 +106,7 @@ private extension HomePart {
     var label: String {
         switch self {
         case .followers: "Followers on X"
-        case .views: "Views on this month's posts"
+        case .views: "Views on posts, last 30 days"
         default: name
         }
     }
@@ -189,7 +189,7 @@ private struct HomePreview: View {
         case .earned: number(part, plan, snapshot.earnings.value?.month.main)
         case .mrr: number(part, plan, snapshot.earnings.value?.recurring.main)
         case .followers: number(part, plan, snapshot.x.value?.followers.grouped)
-        case .views: number(part, plan, snapshot.x.value?.month(now: .now).flatMap { $0.posts > 0 ? $0.views.grouped : nil })
+        case .views: number(part, plan, snapshot.x.value?.recent(now: .now).flatMap { $0.posts > 0 ? $0.views.grouped : nil })
         case .week:
             VStack(alignment: .leading, spacing: 29) {
                 Text(part.label)

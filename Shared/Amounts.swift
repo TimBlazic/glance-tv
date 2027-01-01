@@ -22,7 +22,7 @@ extension LiveGoal.Metric {
     var name: String {
         switch self {
         case .mrr: "MRR"
-        case .month: "Earned this month"
+        case .month: "Earned in 30 days"
         case .year: "Earned this year"
         case .subscribers: "Subscribers"
         case .followers: "Followers on X"

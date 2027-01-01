@@ -73,7 +73,7 @@ struct XBudget: Sendable {
 
     func canTake(_ read: Read, now: Date) -> Bool { Self.lock.withLock { _ in fits(read, load(now), now) } }
 
-    /// Whether the whole month can be read again and the latest posts still every day after that.
+    /// Whether that many posts can be read again and the latest posts still every day after that.
     func canReread(_ count: Int, now: Date) -> Bool {
         canTake(.posts(count + 5 + 5 * Self.daysLeft(now)), now: now)
     }

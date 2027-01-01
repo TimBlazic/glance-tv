@@ -35,9 +35,7 @@ enum Periods {
         let today = calendar.startOfDay(for: now), tomorrow = calendar.date(byAdding: .day, value: 1, to: today)!
         switch kind {
         case .week: return (calendar.date(byAdding: .day, value: -6, to: today)!, tomorrow, .day)
-        case .month:
-            let month = calendar.dateInterval(of: .month, for: now)!
-            return (month.start, month.end, .day)
+        case .month: return (calendar.date(byAdding: .day, value: -29, to: today)!, tomorrow, .day)
         case .quarter: return (calendar.date(byAdding: .month, value: -3, to: tomorrow)!, tomorrow, .weekOfYear)
         case .year:
             let year = calendar.dateInterval(of: .year, for: now)!
@@ -48,7 +46,7 @@ enum Periods {
     private static func earlier(_ kind: Earnings.Period.Kind, _ date: Date, _ calendar: Calendar) -> Date {
         switch kind {
         case .week: calendar.date(byAdding: .day, value: -7, to: date)!
-        case .month: calendar.date(byAdding: .month, value: -1, to: date)!
+        case .month: calendar.date(byAdding: .day, value: -30, to: date)!
         case .quarter: calendar.date(byAdding: .month, value: -3, to: date)!
         case .year: calendar.date(byAdding: .year, value: -1, to: date)!
         }

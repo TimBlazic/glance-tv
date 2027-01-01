@@ -21,8 +21,7 @@ enum Demo {
         func post(_ text: String, _ day: Int, _ views: Int, _ likes: Int, _ replies: Int) -> XStats.Post {
             .init(id: text, text: text, date: at(day, 9), views: views, likes: likes, reposts: 0, replies: replies)
         }
-        let month = [150, 0, 90, 240, 60, 0, 310, 120, 180, 0, 75, 205, 0, 60, 420, 150, 30, 0, 240, 180, 95, 0, 330, 60, 0, 45, 640, 530, 0, 0, 0]
-        let today = Calendar.current.component(.day, from: now)
+        let month = [0, 0, 150, 0, 90, 240, 60, 0, 310, 120, 180, 0, 75, 205, 0, 60, 420, 150, 30, 0, 240, 180, 95, 0, 330, 60, 0, 45, 640, 530]
         func start(_ unit: Calendar.Component) -> Date { Calendar.current.dateInterval(of: unit, for: now)!.start }
         func cents(_ values: [Int]) -> [Int] { values.map { $0 * 100 } }
         return Snapshot(
@@ -59,7 +58,7 @@ enum Demo {
             earnings: .connected(updated: now, Earnings(
                 periods: [
                     .init(kind: .week, start: at(-6, 0), total: [euros(1_605)], before: [euros(1_115)], bars: cents([0, 330, 60, 0, 45, 640, 530])),
-                    .init(kind: .month, start: start(.month), total: [euros(month.prefix(today).reduce(0, +))], before: [euros(3_740)], bars: cents(month)),
+                    .init(kind: .month, start: at(-29, 0), total: [euros(month.reduce(0, +))], before: [euros(3_740)], bars: cents(month)),
                     .init(kind: .quarter, start: at(-90, 0), total: [euros(11_075)], before: [euros(7_975)], bars: cents([620, 710, 840, 690, 780, 740, 810, 760, 910, 850, 640, 1_115, 1_610])),
                     .init(kind: .year, start: start(.year), total: [euros(29_170)], before: [euros(17_790)], bars: cents([1_240, 1_480, 1_390, 1_760, 2_050, 2_210, 2_600, 2_480, 2_890, 3_120, 3_740, 4_210])),
                 ],
@@ -73,7 +72,7 @@ enum Demo {
                 post("One screen for my whole week", -10, 41_300, 1_204, 96),
                 post("Why I stopped using five apps", -14, 22_700, 640, 52),
                 post("Four agents, one evening", -18, 18_900, 512, 44),
-            ], month: .init(start: start(.month), views: 104_380, posts: 9, updated: now))),
+            ], recent: .init(views: 104_380, posts: 9, updated: now))),
             calendar: .connected(updated: now, [
                 CalendarEvent(id: "1", title: "Client call", start: at(0, 23, 30), end: at(0, 23, 55), origin: .google),
                 CalendarEvent(id: "2", title: "Dentist", start: at(1, 9, 30), origin: .apple),
@@ -196,8 +195,8 @@ enum Demo {
         }
         if var stats = snapshot.x.value {
             stats.followers = 1_234_567
-            stats.month?.views = 123_456_789
-            stats.month?.updated = now - 4 * 86_400
+            stats.recent?.views = 123_456_789
+            stats.recent?.updated = now - 4 * 86_400
             stats.posts = (0..<5).map { .init(id: "\($0)", text: $0 == 2 ? "Short one" : text, date: now - Double($0) * 90_000, views: 12_345, likes: 1_234, reposts: 3, replies: 123) }
             snapshot.x = .failing("This month's $2 for X is used up", updated: now, stats)
         }
@@ -221,7 +220,7 @@ enum Demo {
         Snapshot(
             made: now, firstName: "Demo", agents: .connected(updated: now, Agents(questions: [])), usage: .failing("Claude Code is not signed in on your Mac", updated: now, Usage(meters: [])),
             earnings: .connected(updated: now, Earnings(periods: [.init(kind: .month, start: now, total: [], before: [], bars: [0])], recurring: [], subscribers: 0, latest: [])),
-            x: .connected(updated: now, XStats(name: "Demo", handle: "demo", followers: 12, month: .init(start: Calendar.current.dateInterval(of: .month, for: now)!.start, views: 0, posts: 0, updated: now))), calendar: .connected(updated: now, []),
+            x: .connected(updated: now, XStats(name: "Demo", handle: "demo", followers: 12, recent: .init(views: 0, posts: 0, updated: now))), calendar: .connected(updated: now, []),
             vision: .connected(updated: now, Vision(year: 2027, goals: []))
         )
     }

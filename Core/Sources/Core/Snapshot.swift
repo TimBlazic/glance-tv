@@ -225,44 +225,46 @@ public struct XStats: Codable, Equatable, Sendable {
         }
     }
 
-    /// Views, up to the last reading, of the posts published in one calendar month.
-    public struct Month: Codable, Equatable, Sendable {
-        public var start: Date
+    /// Views, up to the last reading, of the posts published in the last 30 days.
+    public struct Recent: Codable, Equatable, Sendable {
+        public static let days = 30
+
         public var views: Int
         public var posts: Int
         public var updated: Date
 
-        public init(start: Date, views: Int, posts: Int, updated: Date) {
-            self.start = start
+        public init(views: Int, posts: Int, updated: Date) {
             self.views = views
             self.posts = posts
             self.updated = updated
+        }
+
+        /// The first of the days, which ends with today.
+        public static func start(now: Date, calendar: Calendar = .current) -> Date {
+            calendar.date(byAdding: .day, value: 1 - days, to: calendar.startOfDay(for: now))!
         }
     }
 
     public var name: String
     public var handle: String
     public var followers: Int
-    /// Nil until the month was read for the first time. To show it, take `month(now:)`.
-    public var month: Month?
+    /// Nil until all 30 days were read for the first time. To show it, take `recent(now:)`.
+    public var recent: Recent?
     /// One count per day, oldest first.
     public var days: [Day]
     public var posts: [Post]
 
-    public init(name: String, handle: String, followers: Int, days: [Day] = [], posts: [Post] = [], month: Month? = nil) {
+    public init(name: String, handle: String, followers: Int, days: [Day] = [], posts: [Post] = [], recent: Recent? = nil) {
         self.name = name
         self.handle = handle
         self.followers = followers
         self.days = days
         self.posts = posts
-        self.month = month
+        self.recent = recent
     }
 
-    /// Nil when it is about an earlier month.
-    public func month(now: Date, calendar: Calendar = .current) -> Month? {
-        // The Mac may be in another time zone, where the month starts up to a day earlier or later.
-        month.flatMap { calendar.isDate($0.start + 36 * 3_600, equalTo: now, toGranularity: .month) ? $0 : nil }
-    }
+    /// Nil when it is too old to speak of the last 30 days.
+    public func recent(now: Date) -> Recent? { recent.flatMap { now.timeIntervalSince($0.updated) < 7 * 86_400 ? $0 : nil } }
 
     public var latestPosts: [Post] { posts.sorted { $0.date > $1.date } }
 
